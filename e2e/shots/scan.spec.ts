@@ -236,6 +236,7 @@ const SAMPLES: Record<Exclude<Check, "console">, Sample> = {
     good: [
       `<header data-slot="page-header" style="height:52px">general</header><a data-slot="nav-item" href="/c/1" style="display:block;height:28px">general</a>${button("Send", "height:40px", 'data-slot="button"')}`,
       dialog("New channel", "width:400px"),
+      `<div role="dialog" data-slot="viewer" aria-label="wall.png" style="position:fixed;inset:0;background:var(--scrim-image);color:var(--accent-text)">wall.png</div>`,
     ],
   },
   type: {
