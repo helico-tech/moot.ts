@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { type ClipboardEvent, useEffect, useEffectEvent, useRef, useState } from "react";
+import { type ClipboardEvent, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { call, type Schema } from "@/api/client";
 import { type Boot, useTyping } from "@/api/events";
 import { IconButton } from "@/components/ui/icon-button";
@@ -51,7 +51,8 @@ export function Composer({ channel, boot, thread }: Props) {
   const nothing = !ready && files.length === 0;
 
   // Whoever comes here writes. On a touch screen that would bring the keyboard over half of what there is to read.
-  useEffect(() => { if (!matchMedia("(pointer: coarse)").matches) box.current?.focus(true); }, []);
+  // Before anything is painted, or it would take the focus from who has moved it since.
+  useLayoutEffect(() => { if (!matchMedia("(pointer: coarse)").matches) box.current?.focus(true); }, []);
 
   // A moment after the last letter, and at once when the page goes.
   const save = useEffectEvent(() => keepDraft(text, id, thread));
