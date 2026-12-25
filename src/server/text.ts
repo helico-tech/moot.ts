@@ -10,7 +10,7 @@ const whole = (text: string) => text.toWellFormed();
 
 /** One line: no control or invisible characters, single spaces, none at the ends. */
 export const line = (text: string) =>
-  whole(text).replace(/[\s\u0085]+/gu, " ").replace(/[\p{Cc}\u200b\ufeff\u202a-\u202e\u2066-\u2069]/gu, "").replace(/ {2,}/g, " ").trim();
+  whole(text).replace(/[^\P{Cc}\s\u0085]|[\u200b\ufeff\u202a-\u202e\u2066-\u2069]/gu, "").replace(/[\s\u0085]+/gu, " ").trim(); // `\s` has U+FEFF too: that one goes first
 
 /** What somebody writes, with its lines. Spaces at the start of the first line stay: they can be code. */
 export const block = (text: string) =>
@@ -124,7 +124,7 @@ export function mentioned(text: string): Set<string> {
 
 /** A search, as FTS5 takes it: nothing a person types is syntax. */
 export function search(query: string) {
-  const clean = whole(query);
+  const clean = whole(query).replace(/\p{Cc}/gu, " "); // SQLite reads no further than a NUL
   if (length(clean) < 1 || length(clean) > 200) throw (length(clean) ? tooLong(200) : invalid("Type a word to search for.")).at("query");
   const parts: string[] = [], good = (part: string) => /[\p{L}\p{N}]/u.test(part);
   let rest = clean.replace(/"([^"]*)"/g, (_, phrase: string, at: number) => { parts.push(`${at}\0"${phrase}"`); return " ".repeat(phrase.length + 2); });

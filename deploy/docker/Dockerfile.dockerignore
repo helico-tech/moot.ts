@@ -1,0 +1,14 @@
+# Only the sources go into the build. BuildKit reads this file because it is beside the Dockerfile and has its name.
+.git
+.github
+.claude
+**/.DS_Store
+**/._*
+**/node_modules
+dist
+data
+docs
+e2e
+test
+test-results
+playwright-report

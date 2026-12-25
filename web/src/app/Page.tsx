@@ -1,8 +1,11 @@
-import { type ReactNode, useEffect } from "react";
+import { type ReactNode, use, useEffect } from "react";
 import { useLocation, useNavigate } from "react-router";
+import { CountPill } from "@/components/ui/count-pill";
 import { IconButton } from "@/components/ui/icon-button";
+import { count } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { Pane } from "./Pane";
+import { Pills } from "./pills";
 import { useServer } from "./server";
 
 /** The way to the messages, from a page that has none. */
@@ -36,13 +39,15 @@ export function Page({ title, back, action, header, loading, fill = false, class
   const { pathname } = useLocation();
   const { name, isPending } = useServer();
   const { label, to } = back ?? HOME, leave = useLeave(to);
-  useEffect(() => { document.title = title ? `${title} · ${name}` : name; }, [title, name]);
+  const pills = use(Pills), talks = pathname.startsWith("/c/"), all = talks ? pills.all : 0, others = talks ? pills.others : 0;
+  useEffect(() => { document.title = (all > 0 ? `(${count(all)}) ` : "") + (title ? `${title} · ${name}` : name); }, [title, name, all]);
   return (
     <main aria-label={title ?? name} tabIndex={-1} className={cn("flex min-h-0 min-w-0 flex-1 flex-col bg-background pb-[env(safe-area-inset-bottom)] outline-none", className)}>
       {(back || pathname !== "/") && (
         <header data-slot="page-header" className={cn("flex h-13 shrink-0 items-center gap-1 border-b max-sm:px-(--gutter)", header ? "px-(--gutter)" : "px-8", !back && "sm:hidden")}>
           {/* The arrow stands on the gutter; the 44 px that take the press begin at the edge of the screen. The title starts where the workspace's name does at home. */}
-          <IconButton icon="chevron-left" label={label} onClick={leave} className="-mr-1 -ml-3 justify-start max-sm:pl-[5px] sm:hidden" />
+          <IconButton icon="chevron-left" label={others > 0 ? `${label}, ${count(others)} new for you` : label} onClick={leave} className="-mr-1 -ml-3 justify-start max-sm:pl-[5px] sm:hidden" />
+          <CountPill count={others} className="pointer-events-none -ml-3 mr-1 sm:hidden" />
           {/* A group: a button with the same name can be in the sidebar and on the page. */}
           {header ?? (back && action ? <div role="group" aria-label={title} className="flex min-w-0 flex-1 items-center justify-between gap-4"><h1 className="truncate text-title">{title}</h1>{action}</div> : back ? <h1 className="truncate text-title">{title}</h1> : <p title={name} className="truncate text-title">{!isPending && name}</p>)}
         </header>

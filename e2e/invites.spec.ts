@@ -88,7 +88,7 @@ test("E1-03 a handle that is taken @webkit", async ({ page, server, expectErrors
 
   await field(page, "Handle").fill("ben");
   await page.keyboard.press("Enter");
-  await expect(general(page)).toBeFocused();
+  await expect(general(page).getByRole("textbox")).toBeFocused(); // one can write at once
   await page.reload();
   await expect(button(page, "Ben Okafor")).toBeVisible();
 });
@@ -320,7 +320,7 @@ test.describe("with the demo team", () => {
   test("on a phone the open invites are one step further, and Revoke is behind ⋯", async ({ browser, server }) => {
     const priya = new Person(browser, server, PRIYA), page = await priya.open("/settings", { size: "phone" });
     await page.getByRole("link", { name: "Invites" }).tap();
-    await invites(page).getByRole("button", { name: "More" }).tap();
+    await invites(page).getByRole("button", { name: "More about this invite" }).tap();
     await page.getByRole("menuitem", { name: "Revoke" }).tap();
     await page.getByRole("alertdialog", { name: "Revoke this invite?" }).getByRole("button", { name: "Revoke" }).tap();
     await expect(page.getByRole("heading", { name: "No open invites" })).toBeVisible();

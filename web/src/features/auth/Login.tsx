@@ -27,9 +27,14 @@ const WHY: Partial<Record<Way["why"], string>> = {
   deactivated: "This account is deactivated. Ask an admin.",
 };
 
+/** Told in the browser's history by the page that sets a new password: whose it is. */
+export type Changed = { changed: string };
+
 function SignIn() {
-  const navigate = useNavigate(), way = useLocation().state as Way | null, why = way && WHY[way.why];
-  const [handle, setHandle] = useState(""), [password, setPassword] = useState(""), passwordField = useRef<HTMLInputElement>(null);
+  const navigate = useNavigate(), state = useLocation().state as Way | Changed | null;
+  const changed = state && "changed" in state ? state.changed : undefined, way = state && "why" in state ? state : null;
+  const why = changed ? "Your password is changed. Sign in with the new one." : way && WHY[way.why];
+  const [handle, setHandle] = useState(changed ?? ""), [password, setPassword] = useState(""), passwordField = useRef<HTMLInputElement>(null);
   const [missing, setMissing] = useState<{ handle?: string; password?: string }>({}), [sending, setSending] = useState(false);
   // `times`: the same words again are said again.
   const [failure, setFailure] = useState<{ text: string; times: number }>(), [wait, setWait] = useState<number>();
@@ -67,14 +72,17 @@ function SignIn() {
       <Form onSubmit={signIn} className="flex flex-col gap-4">
         {failure ? <FormNotice key={failure.times} kind="error">{failure.text}</FormNotice> : why && <FormNotice>{why}</FormNotice>}
         <Field label="Handle" error={missing.handle}>
-          <Input size="lg" autoFocus prefix="@" autoComplete="username" autoCapitalize="none" spellCheck={false} value={handle} onValueChange={setHandle} />
+          <Input size="lg" autoFocus={!changed} prefix="@" autoComplete="username" autoCapitalize="none" spellCheck={false} value={handle} onValueChange={setHandle} />
         </Field>
         <Field label="Password" error={missing.password}>
-          <PasswordInput ref={passwordField} size="lg" autoComplete="current-password" value={password} onValueChange={setPassword} />
+          <PasswordInput ref={passwordField} size="lg" autoFocus={changed !== undefined} autoComplete="current-password" value={password} onValueChange={setPassword} />
         </Field>
         <Submit loading={sending} disabled={wait !== undefined}>Sign in</Submit>
       </Form>
-      <p className="mt-6 text-sm text-muted-foreground">New here? Ask for an invite.</p>
+      <p className="mt-6 text-sm text-pretty text-muted-foreground">
+        Forgot your password? Ask an admin for a reset link. If you run this server: <Code>moot reset-link &lt;handle&gt;</Code>.
+      </p>
+      <p className="mt-2 text-sm text-muted-foreground">New here? Ask for an invite.</p>
     </>
   );
 }

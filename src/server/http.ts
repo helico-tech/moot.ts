@@ -6,12 +6,13 @@ import type { App } from "./app";
 import { ASSETS, type Asset } from "./assets";
 import { addressOf, Browser, type Cx, hash, keyOf, lookUp } from "./auth";
 import { newStream, type Stream } from "./events";
-import { asFail, Fail, invalid, notFound, signInFirst } from "./fail";
+import { asFail, Fail, forbidden, invalid, notFound, signInFirst } from "./fail";
 import { mcp } from "./mcp";
 import NOT_BUILT from "./not-built.html" with { type: "text" };
 import { post } from "./ops/message";
 import { readableFile } from "./ops/file";
 import { run } from "./run";
+import { member } from "./store/channels";
 import { incoming } from "./store/events";
 import { fromSlack, MAX_MESSAGE } from "./text";
 
@@ -102,6 +103,8 @@ async function hook(app: App, req: Request, token: string): Promise<Response> {
   app.limits.hook(found.id);
   const said = jsonOf(bytes), text = said && typeof said === "object" ? (said as { text?: unknown }).text : undefined;
   if (typeof text !== "string") throw invalid('Send JSON with a text: {"text": "Build 212 passed"}').at("text");
+  // Said here: a private channel does not even exist for a bot that was taken out of it.
+  if (!app.store.read((tx) => member(tx, found.channel_id, found.user_id))) throw forbidden("This webhook’s bot is no longer in the channel.");
   const all = fromSlack(text), letters = [...all];
   post(app, { channel: found.channel_id, user: found.user_id, text: letters.length > MAX_MESSAGE ? `${letters.slice(0, MAX_MESSAGE - 1).join("")}…` : all });
   return new Response("ok", { headers: { ...NO_STORE, "content-type": "text/plain; charset=utf-8" } });

@@ -8,6 +8,10 @@ export function kept(key: string) {
   try { return localStorage.getItem(`moot.${key}`); } catch { return null; }
 }
 
+export function drop(key: string) {
+  try { localStorage.removeItem(`moot.${key}`); } catch { /* blocked */ }
+}
+
 /** All of it that is about a person. The theme is about the browser. */
 function personal() {
   try { return Object.keys(localStorage).filter((key) => key.startsWith("moot.") && key !== "moot.theme"); } catch { return []; }

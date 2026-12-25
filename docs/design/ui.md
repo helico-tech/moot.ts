@@ -990,7 +990,7 @@ messages are the demo team in [testing](testing.md), section 5; how a state is r
 | `composer/drop` | a file dragged over the conversation | M3 |
 | `emoji/open` | React on a message | M2 |
 | `emoji/found` | then `heart` | M2 |
-| `emoji/none` | then `zzz` | M2 |
+| `emoji/none` | then `zzzz` | M2 |
 | `profile/other` | press Priya | M2 |
 | `profile/me` | press Mia | M2 |
 | `profile/long-name` | press Maximiliane | M2 |

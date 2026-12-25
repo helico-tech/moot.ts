@@ -5,11 +5,13 @@ import { type KeyboardEvent, type ReactNode, type Ref, useCallback, useEffect, u
 const END = 40;
 /** So near an edge the messages after it are loaded, and so far from the end it is worth a button to go there. */
 const NEAR = 400;
+/** So many messages never fit on a screen. */
+const MANY = 40;
 
 /** Where the reader is. */
 export type Place = { atEnd: boolean; far: boolean };
-/** What it opens at: the newest message, or one that is loaded. */
-export type Start = "end" | { id: number };
+/** What it opens at: the newest message, or one that is loaded. `quarter`: that is the first new one, which stands a quarter from the top, unless everything from there on fits. */
+export type Start = "end" | { id: number; quarter?: boolean };
 
 export type MessageListHandle = {
   /** Scrolls a loaded message to the middle. False when it is not loaded. */
@@ -30,6 +32,8 @@ type Props<T extends Row> = {
   /** What stands above the very first one. */
   top: ReactNode;
   start: Start;
+  /** A few messages stand at the top, and not at the bottom. */
+  fromTop?: boolean;
   hasOlder: boolean;
   loadOlder: () => void;
   /** After a jump: it then ends before the newest message. */
@@ -40,7 +44,7 @@ type Props<T extends Row> = {
 };
 
 /** Messages that can be ten thousand, with the newest at the bottom. Only those on the screen are in the page. */
-export function MessageList<T extends Row>({ label, messages, row, top, start, hasOlder, loadOlder, hasNewer, loadNewer, onPlace, ref }: Props<T>) {
+export function MessageList<T extends Row>({ label, messages, row, top, start, fromTop = false, hasOlder, loadOlder, hasNewer, loadNewer, onPlace, ref }: Props<T>) {
   const scroller = useRef<HTMLDivElement>(null);
   // Whether the first loaded one joins the one before it, or starts a day, is known once that is loaded. It waits for that, or it would change under the reader's eyes.
   const lead = hasOlder ? 1 : -1, count = Math.max(0, messages.length - lead), at = (index: number) => messages[index + lead];
@@ -51,8 +55,11 @@ export function MessageList<T extends Row>({ label, messages, row, top, start, h
   const open = useRef(hasNewer);
   useLayoutEffect(() => { open.current = hasNewer; }, [hasNewer]);
 
+  // How far below the top a message comes that is scrolled to there. Only while it opens at the first new one.
+  const [margin, setMargin] = useState(0), aim = useRef(0);
   const list = useVirtualizer({
     count,
+    scrollPaddingStart: margin,
     getScrollElement: () => scroller.current,
     getItemKey: (index) => keyOf(at(index)),
     estimateSize: () => 56,
@@ -72,10 +79,10 @@ export function MessageList<T extends Row>({ label, messages, row, top, start, h
   // runs would move its target, so older rows wait for it. The same goes for the first scroll.
   const [still, setStill] = useState(false);
   const command = useRef(0);
-  const scroll = useCallback((go: (options: { onSettled: () => void }) => void) => {
+  const scroll = useCallback((go: (options: { onSettled: () => void }) => void, then?: () => void) => {
     const run = ++command.current;
     setStill(false);
-    go({ onSettled: () => { if (run === command.current) setStill(true); } });
+    go({ onSettled: () => { if (run === command.current) { setStill(true); then?.(); } } });
   }, []);
   // TanStack follows new and growing rows, not a list box that shrinks (a taller composer, the
   // phone's keyboard). So remember "at the end" from the last scroll and go back there.
@@ -89,6 +96,22 @@ export function MessageList<T extends Row>({ label, messages, row, top, start, h
     return true;
   };
 
+  /** The first new one: at the end when it then shows, or else a quarter from the top. */
+  const toNews = (id: number) => {
+    const index = loaded((m) => m.id === id), el = scroller.current!;
+    if (index < 0) return toEnd();
+    const lift = () => { pinned.current = false; aim.current = index; setMargin(Math.round(el.clientHeight / 4)); };
+    if (hasNewer || count - index > MANY) return lift();
+    pinned.current = true;
+    scroll((options) => list.scrollToEnd(options), () => {
+      const row = el.querySelector(`[data-index="${index}"]`);
+      if (!row || row.getBoundingClientRect().top < el.getBoundingClientRect().top) lift();
+    });
+  };
+  useLayoutEffect(() => {
+    if (margin > 0) scroll((options) => list.scrollToIndex(aim.current, { align: "start", ...options }), () => setMargin(0));
+  }, [margin, scroll, list]);
+
   // From the element, not list.isAtEnd(): React calls onScroll before the virtualizer has heard the scroll.
   const [place, setPlace] = useState({ top: false, bottom: true, atEnd: true });
   const look = useCallback(() => {
@@ -98,7 +121,7 @@ export function MessageList<T extends Row>({ label, messages, row, top, start, h
     return now.atEnd;
   }, []);
 
-  const begin = useRef(() => { if (start === "end" || !jumpTo(start.id)) toEnd(); });
+  const begin = useRef(() => { if (start === "end") toEnd(); else if (start.quarter) toNews(start.id); else if (!jumpTo(start.id)) toEnd(); });
   useLayoutEffect(() => {
     const el = scroller.current!;
     begin.current();
@@ -130,7 +153,7 @@ export function MessageList<T extends Row>({ label, messages, row, top, start, h
   }, [still, place, messages, hasOlder, loadOlder, hasNewer, loadNewer, list]);
 
   // One stop for Tab. The arrows go from message to message, and one that is not in the page yet gets the focus once it is.
-  const wanted = useRef(-1);
+  const wanted = useRef(-1), last = useRef<string | number>(undefined);
   const go = (index: number) => {
     const message = at(index);
     if (!message || index < 0 || index >= count) return;
@@ -164,12 +187,16 @@ export function MessageList<T extends Row>({ label, messages, row, top, start, h
       aria-label={label}
       onScroll={onScroll}
       onKeyDown={onKeyDown}
-      onFocus={({ target }) => setFocused(keyOf(at(Number(target.closest<HTMLElement>("[data-index]")?.dataset.index))))}
+      // What a message has opened lies somewhere else on the page, and still belongs to it.
+      onFocus={({ target, currentTarget }) => {
+        if (currentTarget.contains(target)) last.current = keyOf(at(Number(target.closest<HTMLElement>("[data-index]")?.dataset.index)));
+        setFocused(last.current);
+      }}
       onBlur={({ currentTarget, relatedTarget }) => { if (!currentTarget.contains(relatedTarget)) setFocused(undefined); }}
       className="flex h-full scroll-py-1 flex-col overflow-x-hidden overflow-y-auto"
     >
       {/* A few messages stand at the bottom. */}
-      <div className="relative mt-auto w-full shrink-0" style={{ height: total }}>
+      <div className={`relative w-full shrink-0 ${fromTop ? "" : "mt-auto"}`} style={{ height: total }}>
         {items.map((item) => {
           const message = at(item.index);
           return (

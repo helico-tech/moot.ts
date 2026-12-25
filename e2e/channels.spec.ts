@@ -8,6 +8,8 @@ const button = (page: Page, name: string) => page.getByRole("button", { name, ex
 const dialog = (page: Page) => page.getByRole("dialog");
 const field = (page: Page, name: string) => dialog(page).getByRole("textbox", { name });
 const chat = (page: Page, name: string) => page.getByRole("main", { name: `#${name}` });
+/** Where one writes in a channel. It has the focus when the channel opens. */
+const box = (page: Page, name: string) => chat(page, name).getByRole("textbox");
 const nothing = (page: Page) => page.getByRole("heading", { name: "There’s nothing here for you", level: 1 });
 /** Your channels, and what stands below them. */
 const mine = (page: Page) => page.getByRole("group", { name: "Channels", exact: true }).getByRole("listitem").locator("[aria-hidden] > .truncate");
@@ -25,7 +27,7 @@ const items = (page: Page) => page.getByRole("menu").getByRole("menuitem");
 test("E1-07 a channel that somebody makes, and somebody else finds @webkit", async ({ server }) => {
   const mia = await server.setup(), ben = await server.join("ben", "Ben Okafor");
   const page = await mia.open("/"), his = await ben.open("/");
-  await expect(mine(his)).toHaveText(["general", "Browse channels", "Invite people"]);
+  await expect(mine(his)).toHaveText(["general", "Browse channels"]);
   await newChannel(page);
   await expect(field(page, "Name")).toBeFocused();
   await page.keyboard.type("# Plans 2027");
@@ -33,11 +35,11 @@ test("E1-07 a channel that somebody makes, and somebody else finds @webkit", asy
   await field(page, "Name").fill("plans");
   await field(page, "Topic (optional)").fill("What we do next");
   await page.keyboard.press("Enter");
-  await expect(chat(page, "plans")).toBeFocused();
+  await expect(box(page, "plans")).toBeFocused();
   await expect(page).toHaveURL(/\/c\/\d+$/);
   await expect(page).toHaveTitle("#plans · Test");
   await expect(header(page)).toContainText("What we do next");
-  await expect(mine(page)).toHaveText(["general", "plans", "Browse channels", "Invite people"]);
+  await expect(mine(page)).toHaveText(["general", "plans", "Browse channels"]);
   await button(page, "1 person").click();
   const members = page.getByRole("complementary", { name: "People in #plans" }).getByRole("list", { name: "People" }).getByRole("listitem");
   await expect(members).toHaveText([/Mia Larsen/]);
@@ -52,7 +54,7 @@ test("E1-07 a channel that somebody makes, and somebody else finds @webkit", asy
   await expect(row(his, "plans")).toContainText("Joined");
   await expect(row(his, "plans")).toContainText("2 people");
   await expect(row(his, "plans").getByRole("link")).toBeFocused(); // what was pressed is gone
-  for (const where of [his, tab]) await expect(mine(where)).toHaveText(["general", "plans", "Browse channels", "Invite people"]);
+  for (const where of [his, tab]) await expect(mine(where)).toHaveText(["general", "plans", "Browse channels"]);
   await expect(members).toHaveText([/Ben Okafor/, /Mia Larsen/]);
   await expect(button(page, "2 people")).toBeVisible();
   await page.keyboard.press("Escape");
@@ -68,7 +70,7 @@ test("E1-07 a channel that somebody makes, and somebody else finds @webkit", asy
   await expect(dialog(page)).toHaveCount(0);
   await expect(chat(his, "big-plans")).toBeVisible();
   await expect(his.getByText("What we do next")).toHaveCount(0);
-  await expect(mine(tab)).toHaveText(["big-plans", "general", "Browse channels", "Invite people"]);
+  await expect(mine(tab)).toHaveText(["big-plans", "general", "Browse channels"]);
 });
 
 test("the page of all channels is live, also of those one is not in", async ({ server }) => {
@@ -114,7 +116,7 @@ test("an Undo that comes too late changes nothing", async ({ server }) => {
   await button(page, "Undo").click();
   await expect(page.getByText("#plans is archived.")).toBeVisible();
   await button(page, "Close").click(); // it lies over the check box
-  await expect(mine(page)).toHaveText(["general", "Browse channels", "Invite people"]);
+  await expect(mine(page)).toHaveText(["general", "Browse channels"]);
   await page.getByRole("link", { name: "Browse channels" }).click();
   await page.getByRole("checkbox", { name: "Show archived" }).click();
   await row(page, "plans").getByRole("link").click();
@@ -130,7 +132,7 @@ test("an address with nothing stays that while others make channels, until one h
   const again = page.waitForResponse("**/api/v1/channel.list");
   await mia.api("channel.create", { name: "ideas" });
   await (await again).finished();
-  await expect(mine(page)).toHaveText(["general", "ideas", "Browse channels", "Invite people"]);
+  await expect(mine(page)).toHaveText(["general", "ideas", "Browse channels"]);
   await expect(go).toBeFocused();
   await mia.api("channel.create", { name: "plans" });
   await expect(chat(page, "plans")).toBeVisible();
@@ -140,13 +142,12 @@ test("a private channel does not exist for who is not in it", async ({ server })
   const mia = await server.setup(), ben = await server.join("ben", "Ben Okafor");
   const page = await mia.open("/channels"), his = await ben.open("/");
   const secret = await ben.api("channel.create", { name: "secret", kind: "private" });
-  await expect(mine(his)).toHaveText(["general", "secret", "Browse channels", "Invite people"]);
+  await expect(mine(his)).toHaveText(["general", "secret", "Browse channels"]);
   await his.goto("/c/secret");
   await expect(chat(his, "secret")).toBeVisible();
   await expect(his).toHaveURL(`/c/${secret.id}`);
-  // Leaving it has no way back, and so it asks first. That comes with adding people to it (M2-02).
   await his.getByRole("main").getByRole("button", { name: "More", exact: true }).click();
-  await expect(items(his)).toHaveText(["Edit channel", "Copy link", "Archive channel"]);
+  await expect(items(his)).toHaveText(["Add people", "Edit channel", "Copy link", "Leave channel", "Archive channel"]);
 
   // Mia owns the workspace, and learns nothing: not here, not from the address, and not by another text than for no channel at all.
   await expect(names(page)).toHaveText(["general"]);
@@ -206,7 +207,7 @@ test.describe("with the demo team", () => {
     await expect(field(page, "Topic (optional)")).toHaveAccessibleDescription(/^Use at most 300 characters\./);
     await field(page, "Topic (optional)").fill("");
     await create.click();
-    await expect(chat(page, "straße_1")).toBeFocused();
+    await expect(box(page, "straße_1")).toBeFocused();
 
     // A dash that was a space goes when nobody types on, and one that was typed stays.
     await newChannel(page);
@@ -222,7 +223,7 @@ test.describe("with the demo team", () => {
     await page.keyboard.type("Bike tours ");
     await expect(name).toHaveValue("bike-tours-");
     await page.keyboard.press("Enter");
-    await expect(chat(page, "bike-tours")).toBeFocused();
+    await expect(box(page, "bike-tours")).toBeFocused();
 
     // The next one starts over, and Cancel leads back to what was pressed.
     await newChannel(page);
@@ -244,7 +245,7 @@ test.describe("with the demo team", () => {
 
   test("channels are found by name and topic, with the archived ones on request", async () => {
     const page = await mia.open("/channels"), find = page.getByRole("textbox", { name: "Find a channel" });
-    const open = ["customer-support-and-warranty-claims-europe-2026", "deploys", "general", "ideas", "photography", "random", "website", "workshop"];
+    const open = ["customer-support-and-warranty-claims-europe-2026", "deploys", "general", "ideas", "money", "photography", "random", "website", "workshop"];
     await expect(names(page)).toHaveText(open);
     await expect(page).toHaveTitle("Channels · Harbour Bikes");
     await expect(page.getByRole("link", { name: "Browse channels" })).toHaveAttribute("aria-current", "page");
@@ -266,7 +267,7 @@ test.describe("with the demo team", () => {
     await expect(mine(page).filter({ hasText: "photography" })).toHaveCount(0);
     await expect(button(page, "Edit channel")).toHaveCount(0);
     await button(page, "Join channel").click();
-    await expect(chat(page, "photography")).toBeFocused();
+    await expect(box(page, "photography")).toBeFocused();
     await expect(mine(page).filter({ hasText: "photography" })).toHaveCount(1);
     await expect(button(page, "Join channel")).toHaveCount(0);
     await expect(button(page, "4 people")).toBeVisible();
@@ -285,7 +286,7 @@ test.describe("with the demo team", () => {
     await expect(page.getByRole("heading", { name: "Can’t load the channels" })).toBeVisible();
     await page.unroute(list);
     await button(page, "Try again").click();
-    await expect(names(page)).toHaveCount(8);
+    await expect(names(page)).toHaveCount(9);
     await expect(page.getByRole("main")).toBeFocused();
 
     const answer = Promise.withResolvers<void>();
@@ -325,7 +326,7 @@ test.describe("with the demo team", () => {
     await expect(chat(hers, "website")).toBeVisible();
     // Priya neither made it nor is an admin.
     await hers.getByRole("main").getByRole("button", { name: "More", exact: true }).click();
-    await expect(items(hers)).toHaveText(["Edit channel", "Copy link", "Leave channel"]);
+    await expect(items(hers)).toHaveText(["Add people", "Edit channel", "Copy link", "Leave channel"]);
     await hers.keyboard.press("Escape");
 
     const sure = page.getByRole("alertdialog", { name: "Archive #website?" });
@@ -388,7 +389,7 @@ test.describe("with the demo team", () => {
     await page.getByRole("link", { name: "website" }).click();
     await page.getByRole("main").getByRole("button", { name: "More", exact: true }).click();
     await expect(sheet).toContainText("#websiteThe shop’s pages, prices and texts");
-    await expect(items(page)).toHaveText(["5 people", "Edit channel", "Copy link", "Leave channel", "Archive channel"]);
+    await expect(items(page)).toHaveText(["5 people", "Add people", "Edit channel", "Copy link", "Leave channel", "Archive channel"]);
     await items(page).filter({ hasText: "5 people" }).click();
     await expect(page.getByRole("complementary", { name: "People in #website" })).toBeVisible();
     await button(page, "Back to #website").click();

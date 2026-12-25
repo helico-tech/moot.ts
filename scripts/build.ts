@@ -5,7 +5,6 @@ import { parseArgs } from "node:util";
 import { buildWeb } from "./web";
 
 const root = path.resolve(import.meta.dir, "..");
-const { values } = parseArgs({ options: { test: { type: "boolean" }, "no-ui": { type: "boolean" }, out: { type: "string" }, target: { type: "string" } } });
 
 export type Build = { test?: boolean; ui?: boolean; out: string; target?: string };
 export async function build({ test = false, ui = true, out, target }: Build) {
@@ -34,6 +33,7 @@ export async function build({ test = false, ui = true, out, target }: Build) {
 }
 
 if (import.meta.main) {
+  const { values } = parseArgs({ options: { test: { type: "boolean" }, "no-ui": { type: "boolean" }, out: { type: "string" }, target: { type: "string" } } });
   const ui = !values["no-ui"], test = values.test ?? false;
   await build({ test: test || !ui, ui, out: values.out ?? (ui ? (test ? "dist/moot-test" : "dist/moot") : "dist/moot-no-ui"), ...(values.target ? { target: values.target } : {}) });
 }

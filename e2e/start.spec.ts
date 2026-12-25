@@ -10,6 +10,8 @@ const start = (page: Page) => page.getByRole("button", { name: "Start moot" });
 const enter = (page: Page) => page.getByRole("button", { name: "Sign in" });
 const notice = (page: Page) => page.locator("[data-slot=form-notice]");
 const general = (page: Page) => page.getByRole("main", { name: "#general" });
+/** Where one writes in it, which has the focus when it opens. */
+const box = (page: Page) => general(page).getByRole("textbox");
 const kept = (page: Page) => page.evaluate(() => Object.keys(localStorage).sort());
 const signOut = async (page: Page) => {
   await page.getByRole("button", { name: "Mia Larsen" }).click();
@@ -45,7 +47,7 @@ test("E0-01 first start @webkit", async ({ page, server, expectErrors }) => {
     await expect(channel).toHaveAttribute("aria-current", "page");
     await expect(main.getByText("This is the start of #general.")).toBeVisible();
     await expect(page).toHaveTitle("#general · Harbour Bikes");
-    if (!reload) await expect(main).toBeFocused(); // what was pressed is gone
+    if (!reload) await expect(main.getByRole("textbox")).toBeFocused(); // what was pressed is gone
   }
 
   await page.goto(link);
@@ -91,7 +93,7 @@ test("E0-03 sign in and out @webkit", async ({ page, context, server, browserNam
   await page.getByRole("link", { name: "Back to chat" }).click();
   await expect(general(page)).toBeVisible();
   expect(await page.evaluate(() => document.cookie), "no script reads the cookie").toBe("");
-  expect(await kept(page)).toEqual(["moot.last", "moot.theme"]);
+  expect(await kept(page)).toEqual(["moot.last", "moot.theme", "moot.user"]);
 
   await signOut(page);
   await expect(heading(page, "Sign in to Test")).toBeVisible();
@@ -111,7 +113,7 @@ test("E0-03 sign in and out @webkit", async ({ page, context, server, browserNam
   await signInAs(page, " @Mia", OWNER.password);
   await page.waitForURL("/settings"); // where Back was going
   await page.reload();
-  await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Profile" })).toBeVisible();
   expect(await page.evaluate(() => document.cookie)).toBe("");
 
   // HTTPS is set up, and somebody opens moot on the plain address of the machine. Only Chromium knows the name of that.
@@ -158,14 +160,17 @@ test("E0-06 keyboard only", async ({ page, server }) => {
   await press("Tab");
   await expect(start(page)).toBeFocused();
   await press("Enter");
-  await expect(general(page)).toBeFocused();
+  await expect(box(page)).toBeFocused();
 
-  // Backwards from the page: the gear, then you.
-  await press("Shift+Tab", "Shift+Tab");
-  await expect(page.getByRole("button", { name: "Mia Larsen" })).toBeFocused();
+  // The sidebar is one part further. Behind its rows: a new message, the last row, and you.
+  await press("F6");
+  await expect(page.getByRole("link", { name: "general" })).toBeFocused();
+  const you = page.getByRole("button", { name: "Mia Larsen" });
+  for (let i = 0; i < 4 && !(await you.evaluate((button) => button === document.activeElement)); i++) await press("Tab");
+  await expect(you).toBeFocused();
   await press("Enter");
-  await expect(page.getByRole("menuitem", { name: "Settings" })).toBeFocused();
-  await press("ArrowDown", "Enter");
+  await expect(page.getByRole("menuitem", { name: "Set a status" })).toBeFocused();
+  await press("ArrowDown", "ArrowDown", "Enter");
   await expect(heading(page, "Sign in to Harbour Bikes")).toBeVisible();
 
   // Sent too early: the first empty field has the focus.
@@ -291,7 +296,7 @@ test("a sign-out that does not get through says so, and nothing is lost", async 
   await signOut(page);
   await expect(page.getByRole("alert")).toHaveText("That didn’t work. Try again.");
   await expect(general(page)).toBeVisible();
-  expect(await kept(page)).toEqual(["moot.last"]);
+  expect(await kept(page)).toEqual(["moot.last", "moot.user"]);
   await page.unroute("**/api/v1/auth.logout");
   await page.goto("/nothing/here"); // also from a page that needs no sign-in
   await signOut(page);
@@ -354,8 +359,8 @@ test("an event changes the page without a reload", async ({ server }) => {
   const mia = await server.setup(), page = await mia.open("/kit/lists");
   const opens = page.waitForEvent("websocket");
   await page.goto("/");
-  const { payload } = await (await opens).waitForEvent("framereceived");
-  expect(JSON.parse(String(payload)).type, "the server's own stream").toBe("ping");
+  // The server's own stream: who is here, and from the first ping on it is up to date.
+  await (await opens).waitForEvent("framereceived", ({ payload }) => JSON.parse(String(payload)).type === "ping");
   const me = await mia.api("client.boot", {});
   expect(me.channels.map(({ name }) => name)).toEqual(["general"]);
   await mia.api("workspace.update", { name: "Harbour Bikes" });

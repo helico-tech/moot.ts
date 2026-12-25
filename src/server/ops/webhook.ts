@@ -2,11 +2,11 @@ import type { Of } from "./index";
 import { callerOf, hash, secret } from "../auth";
 import { conflict, invalid, notFound } from "../fail";
 import type { Tx } from "../store";
-import { channelIdsOf } from "../store/channels";
+import { channelIdsOf, removeMember } from "../store/channels";
 import { addIncoming, addOutgoing, removeWebhook, webhook as webhookIn, webhooks } from "../store/events";
 import { isTaken } from "../store/people";
 import * as text from "../text";
-import { enter, exit, mustBeIn, mustBeOpen, seen } from "./channel";
+import { enter, mustBeIn, mustBeOpen, seen } from "./channel";
 import { short } from "./page";
 import { addBot, deactivate } from "./user";
 
@@ -53,17 +53,16 @@ export const webhook: Of<"webhook"> = {
     return { webhook: made, url: null, secret: key };
   },
   list: (app) => short(app.store.read(webhooks), MOST),
-  delete(app, cx, { webhook_id }) {
-    const { id: me } = callerOf(cx);
+  delete(app, _, { webhook_id }) {
     app.store.write((tx) => {
       const found = webhookIn(tx, webhook_id);
       if (!found) throw notFound("That webhook doesn’t exist.");
       removeWebhook(tx, found.id);
       if (found.user_id === null) return;
-      for (const channel of channelIdsOf(tx, found.user_id)) exit(tx, channel, found.user_id, me);
+      for (const channel of channelIdsOf(tx, found.user_id)) removeMember(tx, channel, found.user_id);
       deactivate(tx, found.user_id);
     });
-    app.webhooks.wake();
+    app.webhooks.remove(webhook_id);
     return {};
   },
 };

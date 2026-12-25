@@ -33,6 +33,12 @@ export function day(at: number, now = Date.now()) {
 /** All of it, for whoever wants to know: "Monday, 2 March 2026, 09:20". */
 export const moment = (at: number, locale?: string) => `${weekday(at)}, ${date(at, 0)}, ${time(at, locale)}`;
 
+/** "09:20", and of another day "2 March, 09:20": where no day line says which day it is. */
+export const when = (at: number, now = Date.now(), locale?: string) => (sameDay(at, now) ? time(at, locale) : `${date(at, now)}, ${time(at, locale)}`);
+
+/** "1 reply", "4 replies" */
+export const replies = (n: number) => `${n} ${n === 1 ? "reply" : "replies"}`;
+
 /** Above 99 nobody needs to know how many. */
 export const count = (n: number) => (n > 99 ? "99+" : String(n));
 

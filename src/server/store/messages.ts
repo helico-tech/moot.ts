@@ -83,10 +83,10 @@ type Person = { id: number; handle: string; kind: "human" | "bot"; level: Notify
 /** contract.md, section 6, "Who a message is for". Writes it down again, and says it with what a push needs. */
 export function address(tx: Tx, { id, channel_id, user_id, text, thread_id }: Pick<Message, "id" | "channel_id" | "user_id" | "text" | "thread_id">, isDm: boolean) {
   const named = mentioned(text);
+  tx.run("DELETE FROM mentions WHERE message_id = ?", id); // first: whom only the old text of a reply names has no part in its thread
   const inThread = new Set(thread_id === null ? [] : tx.all<{ id: number }>(
     `SELECT user_id AS id FROM messages WHERE id = ?1 UNION SELECT user_id FROM messages WHERE thread_id = ?1 AND deleted_at IS NULL
      UNION SELECT user_id FROM mentions WHERE reason = 'user' AND message_id IN (SELECT id FROM messages WHERE id = ?1 OR thread_id = ?1)`, thread_id).map(({ id }) => id));
-  tx.run("DELETE FROM mentions WHERE message_id = ?", id);
   const people = tx.all<Person>(`SELECT u.id, u.handle, u.kind, ifnull(m.notify, u.notify) AS level FROM members m JOIN users u ON u.id = m.user_id
     WHERE m.channel_id = ? AND u.deactivated_at IS NULL AND u.id <> ? ORDER BY u.id`, channel_id, user_id);
   const notified: number[] = [];

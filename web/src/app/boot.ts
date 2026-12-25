@@ -4,6 +4,7 @@ import { useOutletContext } from "react-router";
 import { ApiError, call, onSignedOut, words } from "@/api/client";
 import { applyEvent, BOOT, type Boot, connect, startOver } from "@/api/events";
 import { toast } from "@/components/ui/toast";
+import { claim } from "@/lib/drafts";
 import { forget, inUse } from "@/lib/kept";
 
 /** How it came that nobody is signed in: they chose to, nobody ever was, or it was done to them. */
@@ -24,7 +25,7 @@ export type Start = {
 export function useStart(): Start {
   const qc = useQueryClient();
   // Nobody keeps it up to date once the app's frame is gone, so it goes with it.
-  const { data: boot, error, refetch } = useQuery({ queryKey: BOOT, queryFn: ({ signal }) => call("client.boot", {}, signal), staleTime: Infinity, gcTime: 0 });
+  const { data: boot, error, refetch } = useQuery({ queryKey: BOOT, queryFn: async ({ signal }) => { const answer = await call("client.boot", {}, signal); claim(answer.me.user.id); return answer; }, staleTime: Infinity, gcTime: 0 });
   const [end, setEnd] = useState<End>(), [round, setRound] = useState(0), leaving = useRef(false);
   const ready = boot !== undefined && !end;
   const over = (why: End) => {

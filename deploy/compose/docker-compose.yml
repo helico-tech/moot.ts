@@ -1,0 +1,35 @@
+# moot behind Caddy, which gets and renews the certificate. This file is all you need:
+#
+#   echo MOOT_HOST=chat.example.com > .env      # beside this file; the name people will open
+#   docker compose up --detach
+#   docker compose exec moot moot setup-link
+#
+# The name must already point at this machine, with ports 80 and 443 open.
+name: moot
+
+services:
+  moot:
+    image: ghcr.io/helico-tech/moot.ts:${MOOT_VERSION:-latest}
+    environment:
+      MOOT_URL: https://${MOOT_HOST:?put MOOT_HOST=<the name people open> in .env}
+    volumes:
+      - moot-data:/data
+    read_only: true
+    tmpfs: [/tmp]
+    stop_grace_period: 30s
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2
+    command: caddy reverse-proxy --from ${MOOT_HOST} --to moot:8484
+    depends_on:
+      moot:
+        condition: service_healthy
+    ports: ["80:80", "443:443", "443:443/udp"]
+    volumes:
+      - caddy-data:/data   # the certificate
+    restart: unless-stopped
+
+volumes:
+  moot-data:
+  caddy-data:

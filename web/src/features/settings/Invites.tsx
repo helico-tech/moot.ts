@@ -1,42 +1,27 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { type MouseEvent, useState } from "react";
-import { call, type Output, type Schema, words } from "@/api/client";
+import { call, type Output, type Schema } from "@/api/client";
 import { useBoot } from "@/app/boot";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogClose } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
-import { IconButton } from "@/components/ui/icon-button";
 import { ListRow } from "@/components/ui/list-row";
-import { Menu, MenuItem } from "@/components/ui/menu";
-import { toast } from "@/components/ui/toast";
 import { INVITES, useInvite } from "@/features/invites/InvitePeople";
 import { until } from "@/lib/format";
-import { usePhone } from "@/lib/phone";
 import { Content } from "./Content";
+import { Failed } from "./Failed";
 import { InvitesSkeleton } from "./InvitesSkeleton";
-
-type Invite = Schema<"Invite">;
+import { RowActions } from "./RowActions";
+import { useAsk } from "./useAsk";
 
 /** `/settings/invites`: the links that still let somebody in. Yours, and for an admin everyone's. */
 export function Invites() {
-  const { me, users } = useBoot(), phone = usePhone(), { invite, dialog } = useInvite();
+  const { me, users } = useBoot(), qc = useQueryClient(), { invite, dialog } = useInvite(), { ask, dialog: asks } = useAsk();
   const { data, error, refetch } = useQuery({ queryKey: INVITES, queryFn: ({ signal }) => call("invite.list", {}, signal) });
-  const [asked, setAsked] = useState<Asked>(), [asks, setAsks] = useState(false);
+  if (!data) return error ? <Failed what="the invites" again={refetch} /> : <InvitesSkeleton />;
 
-  if (!data) return error ? (
-    <EmptyState
-      icon="warning"
-      title="Can’t load the invites"
-      text="Check your connection and try again."
-      action={<Button onClick={(event) => { event.currentTarget.closest("main")?.focus(); void refetch(); }}>Try again</Button>}
-    />
-  ) : <InvitesSkeleton />;
-
-  const by = ({ created_by }: Invite) => created_by === me.user.id ? "you" : users.find(({ id }) => id === created_by)?.name;
-  // An item of a menu is gone by then, and the button of the menu had the focus before. A row that has gone took its button along: then it is the start of the page.
-  const back = () => {
-    if (!data.items.some(({ id }) => id === asked?.id)) return document.querySelector("main");
-    return asked?.opener.isConnected ? asked.opener : null;
+  const by = ({ created_by }: Schema<"Invite">) => created_by === me.user.id ? "you" : users.find(({ id }) => id === created_by)?.name ?? "the server";
+  const revoke = async (invite_id: number) => {
+    await call("invite.revoke", { invite_id });
+    qc.setQueryData<Output<"invite.list">>(INVITES, (list) => list && { ...list, items: list.items.filter(({ id }) => id !== invite_id) });
   };
   const start = <Button variant="primary" icon="plus" onClick={invite}>New invite</Button>;
   return (
@@ -47,17 +32,15 @@ export function Invites() {
           <ul aria-label="Open invites" className="-mx-2 mt-4">
             {data.items.map((one) => {
               const made = `Made by ${by(one)}`, used = `${one.uses} of ${one.max_uses} used`, ends = until(one.expires_at);
-              const ask = ({ currentTarget }: MouseEvent) => { setAsked({ id: one.id, which: `${made}, ${used}, ends ${ends}.`, opener: currentTarget }); setAsks(true); };
+              const run = (from: Element) => ask(from, {
+                title: "Revoke this invite?", text: `${made}, ${used}, ends ${ends}. Nobody can join with it any more.`, button: "Revoke", run: () => revoke(one.id),
+              });
               return (
                 <ListRow
                   key={one.id}
                   title={made}
                   text={`${used} · Ends ${ends}`}
-                  actions={phone ? (
-                    <Menu align="end" trigger={<IconButton icon="more" label="More" />}>
-                      <MenuItem icon="trash" danger onClick={ask}>Revoke</MenuItem>
-                    </Menu>
-                  ) : <Button size="sm" onClick={ask}>Revoke</Button>}
+                  actions={<RowActions about="this invite" shown={[{ label: "Revoke", icon: "trash", danger: true, run }]} />}
                 />
               );
             })}
@@ -65,38 +48,7 @@ export function Invites() {
         </Content>
       )}
       {dialog}
-      <Revoke asked={asked} open={asks} onClose={() => setAsks(false)} back={back} />
+      {asks}
     </>
-  );
-}
-
-/** The one that is to go, what its row said, and the button that asked for it. */
-type Asked = { id: number; which: string; opener: Element };
-type Props = { asked: Asked | undefined; open: boolean; onClose: () => void; back: () => Element | null };
-
-function Revoke({ asked, open, onClose, back }: Props) {
-  const qc = useQueryClient(), [sending, setSending] = useState(false);
-  const revoke = async () => {
-    if (!asked) return;
-    setSending(true);
-    try {
-      await call("invite.revoke", { invite_id: asked.id });
-      qc.setQueryData<Output<"invite.list">>(INVITES, (list) => list && { ...list, items: list.items.filter(({ id }) => id !== asked.id) });
-      onClose();
-    } catch (error) {
-      toast(words(error), { kind: "error" });
-    }
-    setSending(false);
-  };
-  return (
-    <Dialog
-      kind="confirm"
-      title="Revoke this invite?"
-      text={asked && `${asked.which} Nobody can join with it any more.`}
-      open={open}
-      onOpenChange={onClose}
-      back={back}
-      buttons={<><DialogClose /><Button variant="danger" loading={sending} onClick={() => void revoke()}>Revoke</Button></>}
-    />
   );
 }

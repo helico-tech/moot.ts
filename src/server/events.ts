@@ -8,7 +8,7 @@ import type { Sent } from "./store";
 import { eventsAfter, frame, inRange, newestSeq } from "./store/events";
 import { isDeactivated } from "./store/people";
 
-const PAGE = 500, BEHIND = 1024, STREAMS_OF_ONE_USER = 20, PING = 15_000;
+const PAGE = 500, BEHIND = 1024, STREAMS_OF_ONE_USER = 20, PING = 15_000, SILENT = 3;
 type Close = readonly [code: number, reason: string];
 const RESET: Close = [1000, "reset"], RESTARTING: Close = [1001, "restarting"], BAD_SINCE: Close = [4400, "bad since"], SIGNED_OUT: Close = [4401, "signed out"];
 const DEACTIVATED: Close = [4401, "deactivated"], TOO_SLOW: Close = [4408, "too slow"], TOO_MANY: Close = [4429, "too many streams"];
@@ -24,11 +24,13 @@ export type Stream = {
   live: boolean;
   /** Frames that wait for a client that reads slowly. */
   behind: number;
+  /** Pings since its last answer to one. */
+  silent: number;
   counted: boolean;
   ping?: Timer;
 };
 type Socket = ServerWebSocket<Stream>;
-export const newStream = (key: Key | undefined, since: string | null): Stream => ({ key, since, user: 0, seq: 0, live: false, behind: 0, counted: false });
+export const newStream = (key: Key | undefined, since: string | null): Stream => ({ key, since, user: 0, seq: 0, live: false, behind: 0, silent: 0, counted: false });
 
 export class Hub {
   readonly #app: App;
@@ -41,9 +43,10 @@ export class Hub {
   *#sockets() { for (const all of this.#of.values()) yield* all; }
 
   readonly websocket: Bun.WebSocketHandler<Stream> = {
-    // What a client says is ignored. A client that leaves a protocol ping without an answer for this long is gone.
-    maxPayloadLength: 4096, idleTimeout: 45, sendPings: true, backpressureLimit: 64 * 1024 * 1024,
+    // What a client says is ignored. The timeout is for one that does not even take what it missed: everything that is sent starts it again.
+    maxPayloadLength: 4096, idleTimeout: 45, sendPings: false, backpressureLimit: 64 * 1024 * 1024,
     message: () => {},
+    pong: (ws) => { ws.data.silent = 0; },
     open: (ws) => this.#open(ws),
     drain: (ws) => { ws.data.behind = 0; if (!ws.data.live && ws.data.counted) this.#catchUp(ws); },
     close: (ws) => {
@@ -100,13 +103,17 @@ export class Hub {
     data.live = true;
     this.#say(ws, "presence", { active_user_ids: this.#app.presence.active() });
     this.#ping(ws);
-    data.ping = setInterval(() => { if (!this.#look(ws)) this.#ping(ws); }, PING);
+    data.ping = setInterval(() => {
+      if (this.#look(ws)) return;
+      if (++data.silent >= SILENT) ws.terminate(); else this.#ping(ws); // 45 seconds without an answer: it is gone
+    }, PING);
   }
 
   #say<T extends EventType>(ws: Socket, type: T, data: EventData<T>, seq?: number) {
     this.#send(ws, JSON.stringify({ ...(seq === undefined ? {} : { seq }), type, at: this.#app.clock.now(), data }));
   }
-  #ping(ws: Socket) { this.#say(ws, "ping", { version }, ws.data.seq); }
+  /** One that the client's program sees, and one that its library has to answer. */
+  #ping(ws: Socket) { this.#say(ws, "ping", { version }, ws.data.seq); ws.ping(); }
   #send(ws: Socket, text: string) {
     const sent = ws.send(text);
     if (sent === 0) ws.close(...TOO_SLOW);

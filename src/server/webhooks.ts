@@ -13,7 +13,8 @@ export const signature = (secret: string, body: string, seconds: number) => `t=$
 export class Webhooks {
   readonly #app: App;
   readonly #on: boolean;
-  readonly #tasks = new Set<number>();
+  /** What stops each one. A deleted one stops at once: SQLite can give its id to a new webhook. */
+  readonly #tasks = new Map<number, AbortController>();
   #news = Promise.withResolvers<void>();
   readonly #end = new AbortController();
   /** How long to wait before each new try. A test makes it short. */
@@ -23,17 +24,32 @@ export class Webhooks {
   start() { if (this.#on) for (const { id, kind } of this.#app.store.read(webhooks)) if (kind === "outgoing") this.add(id); }
   add(id: number) {
     if (!this.#on || this.#tasks.has(id)) return;
-    this.#tasks.add(id);
-    this.#follow(id).catch((error: unknown) => this.#app.log(`Webhook ${id} stopped: ${String(error)}`)).finally(() => this.#tasks.delete(id));
+    const task = new AbortController();
+    this.#tasks.set(id, task);
+    void this.#keep(id, AbortSignal.any([this.#end.signal, task.signal]));
+  }
+  remove(id: number) { this.#tasks.get(id)?.abort(); this.#tasks.delete(id); this.wake(); }
+  /** For as long as the webhook exists, also when the database could not be written for a while. */
+  async #keep(id: number, end: AbortSignal) {
+    while (!end.aborted) {
+      try { return await this.#follow(id, end); } catch (error) {
+        if (end.aborted) return;
+        this.#app.log(`Webhook ${id} starts again: ${String(error)}`);
+        await this.#pause(this.again[0]!, end);
+      }
+    }
+  }
+  #pause(ms: number, end: AbortSignal) {
+    return new Promise<void>((go) => { const timer = setTimeout(go, ms); end.addEventListener("abort", () => { clearTimeout(timer); go(); }, { once: true }); });
   }
   /** Something has happened, or one was deleted. */
   wake() { this.#news.resolve(); this.#news = Promise.withResolvers(); }
   stop() { this.#end.abort(); this.wake(); }
 
-  async #follow(id: number) {
+  async #follow(id: number, end: AbortSignal) {
     const { store } = this.#app;
     let at: number | undefined, tries = 0;
-    while (!this.#end.signal.aborted) {
+    while (!end.aborted) {
       const news = this.#news.promise;
       const next = store.read((tx) => {
         const hook = outgoing(tx, id);
@@ -42,18 +58,18 @@ export class Webhooks {
         // Older than the events there are, or newer (a backup was put back): from the oldest there is.
         const from = Math.max(at ?? kept, 0), since = from < oldest - 1 || from > newest ? oldest - 1 : from;
         const may = isActiveAdmin(tx, hook.created_by), event = may ? nextPublic(tx, since) : undefined;
-        return { hook, event, kept, end: newest };
+        return { hook, event, kept, newest, lazy: may ? LAZY : 1 }; // what is skipped stays skipped
       });
       if (!next) return;
-      const { hook, event, kept, end } = next;
+      const { hook, event, kept, newest, lazy } = next;
       if (!event) {
-        at = end;
-        if (end - kept >= LAZY || end < kept) store.write((tx) => moveCursor(tx, id, end));
+        at = newest;
+        if (newest - kept >= lazy || newest < kept) store.write((tx) => moveCursor(tx, id, newest));
         await news;
         continue;
       }
-      const why = await this.#send(hook.url!, hook.secret!, event);
-      if (this.#end.signal.aborted) return;
+      const why = await this.#send(hook.url!, hook.secret!, event, end);
+      if (end.aborted) return;
       if (why === undefined) {
         at = event.seq;
         tries = 0;
@@ -61,20 +77,15 @@ export class Webhooks {
         continue;
       }
       this.#app.log(`Webhook ${id} did not take event ${event.seq}: ${why}`);
-      const wait = this.again[Math.min(tries++, this.again.length - 1)]!, until = performance.now() + wait;
-      while (performance.now() < until && !this.#end.signal.aborted) {
-        const more = this.#news.promise; // it may have been deleted
-        await Promise.race([Bun.sleep(until - performance.now()), more]);
-        if (!store.read((tx) => outgoing(tx, id))) return;
-      }
+      await this.#pause(this.again[Math.min(tries++, this.again.length - 1)]!, end);
     }
   }
   /** Why it did not arrive. The answer's body is not read. */
-  async #send(url: string, secret: string, event: EventRow): Promise<string | undefined> {
+  async #send(url: string, secret: string, event: EventRow, end: AbortSignal): Promise<string | undefined> {
     const body = frame(event);
     try {
       const answer = await fetch(url, {
-        method: "POST", redirect: "manual", body, signal: AbortSignal.any([AbortSignal.timeout(TIMEOUT), this.#end.signal]),
+        method: "POST", redirect: "manual", body, signal: AbortSignal.any([AbortSignal.timeout(TIMEOUT), end]),
         headers: { "content-type": "application/json", "user-agent": `moot/${version}`, "x-moot-event": event.type, "x-moot-signature": signature(secret, body, Math.floor(Date.now() / 1000)) },
       });
       void answer.body?.cancel();

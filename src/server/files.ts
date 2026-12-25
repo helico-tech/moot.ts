@@ -1,6 +1,6 @@
 /** Uploaded bytes: `files/<first two of sha256>/<sha256>`. contract.md, section 7. */
 import { CryptoHasher } from "bun";
-import { chmodSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { type FileHandle, open } from "node:fs/promises";
 import path from "node:path";
 import type { File } from "../api/types";
@@ -88,9 +88,11 @@ export class Files {
       return fileOf(this.#app.store.write((tx) => addFile(tx, { ...row, ...(/^image\//.test(row.type) ? {} : { width: null, height: null }) })));
     } catch (error) { this.drop([row.sha256]); throw error; }
   }
-  /** For the demo: bytes that are there already. */
-  async add(user: number, name: string, bytes: Uint8Array, size: { width?: number; height?: number } = {}) {
-    return this.take(user, new Blob([bytes as Uint8Array<ArrayBuffer>]).stream() as ReadableStream<Uint8Array>, { name, type: null, length: bytes.length, ...size });
+  /** For the demo: bytes that are there already, of any size. It does not wait for the disk, because the rows are only in memory. */
+  add(user_id: number, name: string, bytes: Uint8Array, { type = null, width = null, height = null }: { type?: string | null; width?: number | null; height?: number | null } = {}) {
+    const part = path.join(this.dir, "tmp", crypto.randomUUID());
+    writeFileSync(part, bytes, { mode: 0o600 });
+    return this.#keep(part, { user_id, name, type: typeOf(bytes.subarray(0, 16), type), size: bytes.length, sha256: new CryptoHasher("sha256").update(bytes).digest("hex"), width, height });
   }
   /** After a commit: the bytes that no row names any more. */
   drop(all: string[]) {
@@ -102,7 +104,7 @@ export class Files {
   /** What a crash left. */
   sweep() {
     const old = Date.now() - 3_600_000;
-    for (const folder of readdirSync(this.dir)) {
+    for (const { name: folder } of readdirSync(this.dir, { withFileTypes: true }).filter((one) => one.isDirectory())) { // macOS leaves files of its own here
       for (const name of readdirSync(path.join(this.dir, folder))) {
         const file = path.join(this.dir, folder, name);
         if ((statSync(file, { throwIfNoEntry: false })?.mtimeMs ?? Infinity) > old) continue;

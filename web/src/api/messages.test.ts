@@ -1,7 +1,8 @@
 import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import { afterEach, expect, test, vi } from "bun:test";
+import type { Schema } from "./client";
 import { applyEvent, BOOT, type Boot, type Event, startOver } from "./events";
-import { listKey, loadNewer, loadOlder, lookAgain, type Message, type Page, patchPage, put, readPage } from "./messages";
+import { addPending, dropPending, failPending, forgetMessages, keepPending, listKey, loadNewer, loadOlder, lookAgain, type Message, type Page, patchPage, put, putMessage, putReaction, readPage, threadKey } from "./messages";
 
 const message = (id: number, more: Partial<Message> = {}): Message => ({
   id, channel_id: 1, user_id: 2, text: `number ${id}`, thread_id: null, nonce: null, created_at: id * 1000, edited_at: null, deleted_at: null,
@@ -54,12 +55,87 @@ test("a new message moves its channel up in what the app started with", () => {
   expect(last()).toEqual([[7, 7000], [5, null]]);
 });
 
-test("a message takes the place of the pending one with its nonce, and stands by its id", () => {
-  const start = page([1, 5]), pending = message(900, { user_id: 1, nonce: "a" });
-  const mine = put(put(start, pending), message(8, { user_id: 1, nonce: "a" }));
+test("a message stands by its id: my answer can overtake the event of another one", () => {
+  const mine = put(page([1, 5]), message(8, { user_id: 1, nonce: "a" }));
   expect(ids(mine)).toEqual([1, 5, 8]);
-  expect(ids(put(mine, message(7)))).toEqual([1, 5, 7, 8]); // somebody else's event, overtaken by my answer
+  expect(ids(put(mine, message(7)))).toEqual([1, 5, 7, 8]);
   expect(ids(put(mine, message(9, { user_id: 3, nonce: "a" })))).toEqual([1, 5, 8, 9]); // the nonce of another person
+});
+
+const pending = (nonce: string, id = -1) => ({ message: message(id, { user_id: 1, nonce }), failed: null });
+const waiting = (page: Page | undefined) => page?.pending?.map(({ message, failed }) => [message.nonce, failed]);
+
+test("what I send shows once, by its event and by its answer, in either order", () => {
+  const sent = message(8, { user_id: 1, nonce: "a" });
+  const ways = { event: (qc: QueryClient) => applyEvent(qc, created(sent)), answer: (qc: QueryClient) => putMessage(qc, sent) };
+  for (const order of [[ways.event, ways.answer], [ways.answer, ways.event]]) {
+    const { qc, now } = cache(page([1, 5]));
+    addPending(qc, listKey(1), pending("a"));
+    addPending(qc, listKey(1), pending("b", -2));
+    expect(waiting(now())).toEqual([["a", null], ["b", null]]);
+    order[0]!(qc);
+    expect([ids(now()), waiting(now())]).toEqual([[1, 5, 8], [["b", null]]]);
+    order[1]!(qc);
+    expect([ids(now()), waiting(now())]).toEqual([[1, 5, 8], [["b", null]]]);
+    addPending(qc, listKey(1), pending("a")); // too late: it is there
+    expect(waiting(now())).toEqual([["b", null]]);
+  }
+});
+
+test("what is not sent says so, can be tried again and can go, and stays when the list is read again", () => {
+  const { qc, now } = cache(page([1]));
+  addPending(qc, listKey(1), pending("a"));
+  failPending(qc, listKey(1), "a", "Not sent.");
+  expect(waiting(now())).toEqual([["a", "Not sent."]]);
+  expect(waiting(keepPending(qc, listKey(1), page([1, 2])))).toEqual([["a", "Not sent."]]);
+  expect(waiting(keepPending(qc, listKey(1), { ...page([]), items: [message(3, { user_id: 1, nonce: "a" })] }))).toEqual([]);
+  addPending(qc, listKey(1), pending("a", -3));
+  expect(waiting(now())).toEqual([["a", null]]);
+  dropPending(qc, listKey(1), "a");
+  expect(waiting(now())).toEqual([]);
+});
+
+/** What is left of one, as `message.deleted` has it. */
+const gone = (id: number, more: Partial<Message> = {}) => message(id, { text: "", deleted_at: 9, ...more });
+const told = (type: "message.created" | "message.updated" | "message.deleted", m: Message, thread: Partial<Schema<"ThreadState">> | null = null): Event =>
+  ({ seq: 50, at: 1, type, data: { message: m, thread: thread && { id: m.thread_id!, reply_count: 0, last_reply_at: null, reply_user_ids: [], ...thread } } });
+const reaction = (type: "reaction.added" | "reaction.removed", message_id: number, emoji: string, user_id: number): Event => ({ seq: 51, at: 1, type, data: { channel_id: 1, message_id, emoji, user_id } });
+
+test.each([
+  ["an edit", told("message.updated", message(2, { text: "better", edited_at: 5 })), (p: Page) => p.items[1]!.text, "better"],
+  ["a deletion", told("message.deleted", gone(2)), ids, [1, 3]],
+  ["the deletion of one with answers", told("message.deleted", gone(2, { reply_count: 1 })), ids, [1, 2, 3]],
+  ["an answer", told("message.created", message(4, { thread_id: 2 }), { reply_count: 3, last_reply_at: 7, reply_user_ids: [5] }), (p: Page) => [ids(p), p.items[1]!.reply_count, p.items[1]!.reply_user_ids], [[1, 2, 3], 3, [5]]],
+  ["a reaction", reaction("reaction.added", 2, "🎉", 4), (p: Page) => p.items[1]!.reactions, [{ emoji: "👍", user_ids: [7] }, { emoji: "🎉", user_ids: [4] }]],
+  ["the same reaction of another person", reaction("reaction.added", 2, "👍", 4), (p: Page) => p.items[1]!.reactions, [{ emoji: "👍", user_ids: [7, 4] }]],
+  ["the last of a reaction, taken back", reaction("reaction.removed", 2, "👍", 7), (p: Page) => p.items[1]!.reactions, []],
+  ["a reaction that nobody has, taken back", reaction("reaction.removed", 2, "🎉", 7), (p: Page) => p.items[1]!.reactions, [{ emoji: "👍", user_ids: [7] }]],
+] as [string, Event, (page: Page) => unknown, unknown][])("%s, once and twice", (_, event, look, expected) => {
+  const start = { ...page([1, 2, 3]), items: [message(1), message(2, { reactions: [{ emoji: "👍", user_ids: [7] }] }), message(3)] };
+  const once = patchPage(start, event);
+  expect(look(once)).toEqual(expected);
+  expect(patchPage(once, event)).toEqual(once);
+});
+
+test("a deleted message goes with its last answer", () => {
+  const start = { ...page([]), items: [message(1), gone(2, { reply_count: 1 })] };
+  expect(ids(patchPage(start, told("message.deleted", gone(5, { thread_id: 2 }), { reply_count: 0 })))).toEqual([1]);
+});
+
+test("a thread has its answers and its root, and no other message", () => {
+  const { qc } = cache(page([2])), now = () => qc.getQueryData<Page>(threadKey(2))!;
+  qc.setQueryData<Page>(threadKey(2), page([3], { root: message(2, { reply_count: 1 }) }));
+  applyEvent(qc, created(message(4)));
+  applyEvent(qc, told("message.created", message(5, { thread_id: 2 }), { reply_count: 2 }));
+  applyEvent(qc, told("message.created", message(6, { thread_id: 4 }), { reply_count: 1 }));
+  expect([ids(now()), now().root!.reply_count]).toEqual([[3, 5], 2]);
+  applyEvent(qc, reaction("reaction.added", 5, "🎉", 1));
+  applyEvent(qc, told("message.deleted", gone(2, { reply_count: 2 })));
+  expect([now().items[1]!.reactions.length, now().root!.deleted_at]).toEqual([1, 9]);
+  putReaction(qc, message(5, { thread_id: 2 }), "🎉", 1, false);
+  expect(now().items[1]!.reactions).toEqual([]);
+  forgetMessages(qc, 1);
+  expect([now(), qc.getQueryData(listKey(1))] as unknown[]).toEqual([undefined, undefined]);
 });
 
 test("what is outside the loaded messages waits until the reader is there", () => {

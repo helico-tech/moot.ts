@@ -1,4 +1,4 @@
-import { type QueryClient, useQuery } from "@tanstack/react-query";
+import { type QueryClient, queryOptions, useQuery } from "@tanstack/react-query";
 import { call, type Schema, words } from "@/api/client";
 import { BOOT, type Boot, CHANNELS, putChannel } from "@/api/events";
 import { useBoot } from "@/app/boot";
@@ -20,15 +20,17 @@ export const listed = ({ channels }: Boot) => channels.filter(({ kind, archived_
 /** The one of an address: `/c/<id>`, or `/c/<name>`. */
 export const channelAt = (channels: Channel[], at = "") => channels.find(({ id }) => String(id) === at) ?? channels.find(({ name }) => name === at.toLowerCase());
 
+/** The public channels, to read them all: `useQuery(channelList)`. */
+export const channelList = queryOptions({
+  queryKey: CHANNELS,
+  // shortcut: the first 1000 channels, get the next page when a workspace has more than that
+  queryFn: async ({ signal }) => (await call("channel.list", { archived: true, limit: 1000 }, signal)).items.filter(({ kind }) => kind === "public"),
+});
+
 /** Every channel that you can read, the archived ones too. The events keep yours up to date; the others are read when somebody looks for them. */
 export function useChannels(enabled = true) {
   const { channels: known } = useBoot();
-  const { data, isFetching, error, refetch } = useQuery({
-    queryKey: CHANNELS,
-    // shortcut: the first 1000 channels, get the next page when a workspace has more than that
-    queryFn: async ({ signal }) => (await call("channel.list", { archived: true, limit: 1000 }, signal)).items.filter(({ kind }) => kind === "public"),
-    enabled,
-  });
+  const { data, isFetching, error, refetch } = useQuery({ ...channelList, enabled });
   // Of yours the events know more. Of the others they do not say who comes and goes: there the list does.
   const mine = data ? known.filter(({ me }) => me) : known;
   const others = data?.filter(({ id }) => !mine.some((channel) => channel.id === id)).map((channel) => ({ ...channel, me: null })) ?? [];

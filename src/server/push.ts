@@ -22,10 +22,11 @@ export const isKeys = ({ p256dh, auth }: Pick<Subscription, "p256dh" | "auth">) 
   try { const probe = createECDH(CURVE); probe.generateKeys(); probe.computeSecret(point); return true; } catch { return false; } // not on the curve
 };
 
-/** The body: one record of aes128gcm. */
-export function encrypt(text: string, { p256dh, auth }: Pick<Subscription, "p256dh" | "auth">) {
-  const theirs = Buffer.from(p256dh, "base64url"), ours = createECDH(CURVE), salt = randomBytes(16);
-  const point = ours.generateKeys(), derive = (key: Uint8Array, salt: Uint8Array, info: Uint8Array, size: number) => Buffer.from(hkdfSync("sha256", key, salt, info, size));
+/** The body: one record of aes128gcm. A test gives the salt and the private key; else they are new each time. */
+export function encrypt(text: string, { p256dh, auth }: Pick<Subscription, "p256dh" | "auth">, { salt = randomBytes(16), key: own }: { salt?: Uint8Array; key?: Uint8Array } = {}) {
+  const theirs = Buffer.from(p256dh, "base64url"), ours = createECDH(CURVE);
+  if (own) ours.setPrivateKey(own); else ours.generateKeys();
+  const point = ours.getPublicKey(), derive = (key: Uint8Array, salt: Uint8Array, info: Uint8Array, size: number) => Buffer.from(hkdfSync("sha256", key, salt, info, size));
   const key = derive(ours.computeSecret(theirs), Buffer.from(auth, "base64url"), Buffer.concat([Buffer.from("WebPush: info\0"), theirs, point]), 32);
   const cipher = createCipheriv("aes-128-gcm", derive(key, salt, Buffer.from("Content-Encoding: aes128gcm\0"), 16), derive(key, salt, Buffer.from("Content-Encoding: nonce\0"), 12));
   const size = Buffer.alloc(5);

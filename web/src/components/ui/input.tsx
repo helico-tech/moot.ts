@@ -1,5 +1,5 @@
 import { Input as Base } from "@base-ui/react/input";
-import { type ReactNode, useRef } from "react";
+import { type ReactNode, type RefObject, useRef } from "react";
 import { cn } from "@/lib/utils";
 import { Icon, type IconName } from "./icon";
 import { IconButton } from "./icon-button";
@@ -58,11 +58,12 @@ export const Suffix = ({ size, inert, children }: { size: "md" | "lg"; inert?: b
 type SearchProps = Omit<InputProps, "prefix" | "icon" | "suffix" | "value" | "defaultValue" | "onValueChange" | "ref"> & {
   value: string;
   onValueChange: (value: string) => void;
+  ref?: RefObject<HTMLInputElement | null>;
 };
 
 /** An input to search with: a magnifying glass, and a button that empties it. */
-export function SearchInput({ value, onValueChange, ...props }: SearchProps) {
-  const input = useRef<HTMLInputElement>(null);
+export function SearchInput({ value, onValueChange, ref, ...props }: SearchProps) {
+  const own = useRef<HTMLInputElement>(null), input = ref ?? own;
   const clear = () => { onValueChange(""); input.current?.focus(); };
   return (
     <Input

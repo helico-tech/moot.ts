@@ -104,8 +104,7 @@ test("`/` leads to the conversation that was open last, and a name to its channe
   await page.goto("/");
   await expect(page).toHaveURL(general);
   await expect(page.getByRole("link", { name: "general" })).toHaveAttribute("aria-current", "page");
-  await page.keyboard.press("Tab");
-  await expect(button(page, "Test")).toBeFocused(); // nobody has pressed anything, so the page starts at its top
+  await expect(home(page).getByRole("textbox")).toBeFocused(); // one can write at once
 });
 
 test("a part of the app that does not load says so in its pane, and the rest works on @webkit", async ({ server }) => {
@@ -119,7 +118,7 @@ test("a part of the app that does not load says so in its pane, and the rest wor
   await page.getByRole("button", { name: "Test", exact: true }).click();
   await page.getByRole("menuitem", { name: "Settings" }).click();
   await expect(broken).toBeVisible();
-  await expect(main.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
+  await expect(main.getByRole("heading", { name: "Profile", level: 1 })).toBeVisible();
   expect(opened, "one reload, in case the server has a newer app").toBe(2);
   await button(page, "Try again").click();
   await expect(main).toBeFocused();
@@ -131,7 +130,7 @@ test("a part of the app that does not load says so in its pane, and the rest wor
   await expect(broken).toBeVisible();
   await page.unroute(part);
   await button(page, "Try again").click();
-  await expect(page.getByRole("radio", { name: "System" })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Name" })).toBeVisible();
   await expect(broken).toHaveCount(0);
   expect(opened, "and no other").toBe(3);
 });
@@ -183,11 +182,11 @@ test.describe("with the demo team", () => {
     await page.goto("/");
     const workspace = page.getByRole("button", { name: "Harbour Bikes" }), menu = page.getByRole("menu"), main = page.getByRole("main");
     await expect(home(page)).toBeVisible();
-    await expect(page).toHaveTitle("#general · Harbour Bikes");
-    await page.keyboard.press(tab);
-    await expect(workspace).toBeFocused();
+    await expect(page).toHaveTitle(/#general · Harbour Bikes$/);
+    await expect(home(page).getByRole("textbox")).toBeFocused();
+    await workspace.focus();
     await page.keyboard.press("Enter");
-    await expect(menu.getByRole("menuitem")).toHaveText(["Invite people", "Browse channels", "Settings"]);
+    await expect(menu.getByRole("menuitem")).toHaveText(["Invite people", "People", "Browse channels", "Settings", "Keyboard shortcuts"]);
     await expect(menu).toContainText(`moot ${version}`);
     await page.keyboard.press("Escape");
     await expect(menu).toHaveCount(0);
@@ -195,25 +194,24 @@ test.describe("with the demo team", () => {
 
     await page.keyboard.press("Enter");
     await expect(menu.getByRole("menuitem", { name: "Invite people" })).toBeFocused();
-    await page.keyboard.press("ArrowDown");
-    await page.keyboard.press("ArrowDown");
+    for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowDown");
     await expect(menu.getByRole("menuitem", { name: "Settings" })).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL("/settings");
-    await expect(page).toHaveTitle("Settings · Harbour Bikes");
+    await expect(page).toHaveTitle("Profile · Harbour Bikes");
     await expect(menu).toHaveCount(0);
-    await expect(main).toBeFocused(); // what was pressed is gone
-    const system = page.getByRole("radio", { name: "System" });
-    await expect(system).toBeVisible(); // it loads after the frame of the page
-    await page.keyboard.press(tab);
-    await expect(system).toBeFocused();
-    for (const name of ["Workspace", "Invites", "On this device", "Back to chat"]) {
+    await expect(page.getByRole("textbox", { name: "Name" })).toBeFocused(); // it loads after the frame of the page
+    for (const name of ["Remove", "Change picture"]) {
       await page.keyboard.press(`Shift+${tab}`);
-      await expect(page.getByRole("link", { name })).toBeFocused();
+      await expect(button(page, name)).toBeFocused();
+    }
+    for (const name of ["Workspace", "Webhooks", "Bots", "Invites", "People", "Access tokens", "Password and sessions", "Notifications", "Profile", "Back to chat"]) {
+      await page.keyboard.press(`Shift+${tab}`);
+      await expect(page.getByRole("link", { name, exact: true })).toBeFocused();
     }
     await page.keyboard.press("Enter");
     await expect(home(page)).toBeVisible();
-    await expect(main).toBeFocused();
+    await expect(main.getByRole("textbox")).toBeFocused();
     await expect(main).toHaveAccessibleName("#general");
   });
 
@@ -226,7 +224,7 @@ test.describe("with the demo team", () => {
     await expect(page).toHaveURL("/");
     await expect(page).toHaveTitle("Harbour Bikes");
     await general.click();
-    await expect(channel).toBeFocused();
+    await expect(channel.getByRole("textbox")).toBeFocused();
     await expect(page.getByRole("navigation")).toHaveCount(0);
     await back("Back to your conversations");
     await expect(general).toBeVisible();
@@ -260,10 +258,10 @@ test.describe("with the demo team", () => {
   });
 
   test("the focus is not lost when the window crosses to the other layout", async ({ page }) => {
-    await page.goto("/settings");
-    const main = page.getByRole("main"), arrow = page.getByRole("button", { name: "Back to chat" });
-    await expect(page.getByRole("radio", { name: "System" })).toBeVisible();
-    await page.keyboard.press("Tab"); // nobody has pressed anything, so the page starts at its top
+    await page.goto("/settings/profile");
+    const main = page.getByRole("main"), arrow = page.getByRole("button", { name: "Back to settings" });
+    await expect(page.getByRole("textbox", { name: "Name" })).toBeFocused();
+    await page.getByRole("link", { name: "Back to chat" }).focus();
     await expect(page.getByRole("link", { name: "Back to chat" })).toBeFocused();
     await page.setViewportSize(PHONE);
     await expect(main).toBeFocused();
@@ -302,7 +300,7 @@ test.describe("with the demo team", () => {
   });
 
   test("the three layouts hold, and the window itself never scrolls", async ({ page }) => {
-    for (const path of ["/", "/c/general", "/channels", "/settings", "/settings/invites", "/settings/workspace", "/nothing/here"]) {
+    for (const path of ["/", "/c/general", "/channels", "/settings", "/settings/people", "/settings/webhooks", "/settings/workspace", "/nothing/here"]) {
       for (const [width, height] of [[1920, 1080], [1100, 900], [1099, 900], [700, 900], [699, 900], [390, 844], [320, 568], [844, 200]] as const) {
         await page.setViewportSize({ width, height });
         await page.goto(path);
@@ -314,8 +312,8 @@ test.describe("with the demo team", () => {
         else expect([x, y, wide, high, sidebar], at).toEqual([0, 0, width, height, path === "/" ? 1 : 0]);
         const { scrollWidth, scrollHeight } = await page.evaluate(() => ({ scrollWidth: document.documentElement.scrollWidth, scrollHeight: document.documentElement.scrollHeight }));
         expect([scrollWidth, scrollHeight], at).toEqual([width, height]);
-        // The text of a field lies over the 1 px border of its box on purpose.
-        expect(await main.evaluate((el) => [...el.querySelectorAll("div:not([data-slot=input])")].every((part) => part.scrollWidth <= part.clientWidth)), `${at}: nothing scrolls sideways`).toBe(true);
+        // The text of a field and of the composer lies over the 1 px border of its box on purpose.
+        expect(await main.evaluate((el) => [...el.querySelectorAll("div:not([data-slot=input], [data-slot=composer])")].every((part) => part.scrollWidth <= part.clientWidth)), `${at}: nothing scrolls sideways`).toBe(true);
       }
     }
   });

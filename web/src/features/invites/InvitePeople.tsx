@@ -30,8 +30,8 @@ export function useInvite() {
   const link = useRef<HTMLDivElement>(null);
   useEffect(() => { if (made) link.current?.querySelector("button")?.focus(); }, [made]);
 
-  const invite = (event: MouseEvent) => {
-    opener.current = event.currentTarget;
+  const invite = ({ currentTarget }: Pick<MouseEvent, "currentTarget">) => {
+    opener.current = currentTarget;
     setDays("7");
     setUses("10");
     setMade(undefined);

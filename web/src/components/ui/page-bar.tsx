@@ -8,15 +8,17 @@ type Props = {
   /** moot is working on it: a spinner in place of the icon. */
   busy?: boolean;
   action?: { label: string; run: () => void };
+  /** What it says changes all the time: a screen reader hears of it from somewhere else. */
+  silent?: boolean;
   className?: string;
   children: string;
 };
 
 /** Across the top of the main area: the connection is lost, or there is a new version. */
-export function PageBar({ kind = "info", busy = false, action, className, children }: Props) {
+export function PageBar({ kind = "info", busy = false, action, silent = false, className, children }: Props) {
   return (
     <div
-      role="status"
+      role={silent ? undefined : "status"}
       data-slot="page-bar"
       className={cn("flex h-9 items-center justify-center gap-2 px-(--gutter) text-sm max-sm:text-xs forced-colors:border-b", kind === "warn" ? "bg-warn-soft text-warn" : "bg-brand-soft [&>svg]:text-link", className)}
     >

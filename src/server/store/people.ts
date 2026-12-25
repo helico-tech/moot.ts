@@ -8,6 +8,8 @@ export const workspaceName = (tx: Tx) => tx.one<{ name: string }>("SELECT name F
 export const workspace = (tx: Tx) => tx.one<Workspace>("SELECT name, general_id, created_at FROM workspace")!;
 export const generalId = (tx: Tx) => tx.one<{ id: number | null }>("SELECT general_id AS id FROM workspace")!.id;
 export const nameWorkspace = (tx: Tx, name: string, general = generalId(tx)) => tx.run("UPDATE workspace SET name = ?, general_id = ?", name, general);
+/** For the demo, whose team is older than its database. */
+export const dateWorkspace = (tx: Tx) => tx.run("UPDATE workspace SET created_at = ?", tx.now);
 export const pushKey = (tx: Tx) => tx.one<{ key: Uint8Array | null }>("SELECT push_key AS key FROM workspace")!.key;
 export const setPushKey = (tx: Tx, key: Uint8Array) => tx.run("UPDATE workspace SET push_key = ?", key);
 
@@ -127,7 +129,9 @@ export function revokeInvite(tx: Tx, id: number, of: number | undefined) {
   if (!tx.one("SELECT 1 FROM invites WHERE id = ?1 AND kind = 'invite' AND (?2 IS NULL OR created_by = ?2)", id, of ?? null)) throw notFound("That invite doesn’t exist.");
   tx.run("UPDATE invites SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL AND uses < max_uses AND expires_at > ?", tx.now, id, tx.now);
 }
-export const revokeInvitesBy = (tx: Tx, user: number) => tx.run("UPDATE invites SET revoked_at = ? WHERE created_by = ? AND kind <> 'setup' AND revoked_at IS NULL", tx.now, user);
+/** One that has expired stays expired: its page says how it ended. */
+export const revokeInvitesBy = (tx: Tx, user: number) =>
+  tx.run("UPDATE invites SET revoked_at = ?1 WHERE created_by = ?2 AND kind <> 'setup' AND revoked_at IS NULL AND uses < max_uses AND expires_at > ?1", tx.now, user);
 export const revokeResetsFor = (tx: Tx, user: number) => tx.run("UPDATE invites SET revoked_at = ? WHERE kind = 'reset' AND user_id = ? AND revoked_at IS NULL", tx.now, user);
 export function addReset(tx: Tx, hash: Uint8Array, user: number, by: number | null) {
   revokeResetsFor(tx, user);
@@ -150,8 +154,8 @@ export const countUse = (tx: Tx, id: number) => tx.run("UPDATE invites SET uses 
 export type Subscription = { id: number; endpoint: string; p256dh: string; auth: string };
 export const subscriptions = (tx: Tx, user: number) => tx.all<Subscription>("SELECT id, endpoint, p256dh, auth FROM push_subscriptions WHERE user_id = ?", user);
 export function addSubscription(tx: Tx, user: number, session: number, { endpoint, p256dh, auth }: Omit<Subscription, "id">) {
-  tx.run(`INSERT INTO push_subscriptions (user_id, session_id, endpoint, p256dh, auth, created_at) VALUES (?, ?, ?, ?, ?, ?)
-          ON CONFLICT (endpoint) DO UPDATE SET user_id = excluded.user_id, session_id = excluded.session_id, p256dh = excluded.p256dh, auth = excluded.auth`, user, session, endpoint, p256dh, auth, tx.now);
+  removeSubscription(tx, endpoint); // it is now the newest, so it is not the one to go below
+  tx.run("INSERT INTO push_subscriptions (user_id, session_id, endpoint, p256dh, auth, created_at) VALUES (?, ?, ?, ?, ?, ?)", user, session, endpoint, p256dh, auth, tx.now);
   tx.run("DELETE FROM push_subscriptions WHERE user_id = ? AND id NOT IN (SELECT id FROM push_subscriptions WHERE user_id = ? ORDER BY id DESC LIMIT 20)", user, user);
 }
 export const removeSubscription = (tx: Tx, endpoint: string, user?: number) => tx.run("DELETE FROM push_subscriptions WHERE endpoint = ?1 AND (?2 IS NULL OR user_id = ?2)", endpoint, user ?? null);

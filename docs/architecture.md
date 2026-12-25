@@ -5,6 +5,9 @@ contradict it. Decisions behind it are in [adr/](adr/). Details:
 [contract](design/contract.md) (tables, operations, events),
 [UI](design/ui.md), [testing](design/testing.md), [release](design/release.md).
 
+This is moot written for Bun. The design pages come from [the Rust one](https://github.com/helico-tech/moot) and count here too;
+where they name a crate, Vite, Vitest or `just`, [bun.md](bun.md) says what stands in its place.
+
 ## What it is
 
 Team chat for a small team that hosts it for itself. **One server is one workspace.**
@@ -30,7 +33,7 @@ Team chat for a small team that hosts it for itself. **One server is one workspa
 
 **An operation** is one user-visible action: an id (`message.send`), a kind (`query`, `edit`,
 `destructive`), who may call it, a typed input and a typed output. Every operation is listed once,
-in the table in `moot-api`. From that table come:
+in the table in `src/api/ops.ts`. From that table come:
 
 | Surface | Shape |
 |---|---|
@@ -38,7 +41,7 @@ in the table in `moot-api`. From that table come:
 | OpenAPI | one path per operation in `docs/openapi.json` (3.1, checked in) |
 | MCP | tool `message_send`, input schema from the same type, hints from the kind |
 | CLI | `moot message send --channel general "hi"` |
-| Web UI | `call("message.send", input)`, typed from `openapi.json` |
+| Web UI | `call("message.send", input)`, typed from the table itself |
 
 Slack's own Web API has this shape (`chat.postMessage`). Queries are POST too: one rule, no
 exceptions.
@@ -52,33 +55,36 @@ So a developer extends moot by adding an operation, and integrates with it by re
 There is no third way in. Routes outside the table are a short fixed list (below) and a test
 fails when another appears.
 
-## Crates
+## Parts
 
-| Crate | Job | May depend on |
+One package, no build step between the parts, and one direction in which they may know each other.
+
+| Folder | Job | May import |
 |---|---|---|
-| `moot-api` | The operation table, input and output types, event types, error codes, the OpenAPI document. No I/O. | serde, schemars |
-| `moot-server` | `store` (the only SQL), `ops` (one file per noun), `events`, `auth`, `files`, `push`, `http` (the router), `mcp`. | moot-api, axum, rusqlite, rmcp, reqwest (Web Push and outgoing webhooks) |
-| `moot-web` | The built web app, compiled in (`build.rs` embeds `ui/dist`); `ui/` is the React app. Builds without Node: then it serves a page that says how to build the UI. | axum |
-| `moot` | The binary: `serve`, `backup`, `setup-link`, `reset-link`, the CLI made from the table, `watch`, `login`. | all of the above, clap, reqwest, tokio-tungstenite |
+| `src/api` | The operation table, the schemas, the types, the events, the error codes, the OpenAPI document. No I/O. | nothing |
+| `src/server` | `store.ts` and `store/` (the only SQL), `ops/` (one file per noun), `events`, `auth`, `files`, `push`, `webhooks`, `http` (the router), `mcp`. | `src/api`, `Bun` |
+| `src/cli` | `serve`, `admin.ts` (`backup`, `setup-link`, `reset-link`), and the client: the commands made from the table, `watch`, `login`. | `src/api`; `serve` and `admin` also `src/server` |
+| `src/main.ts` | Finds the command, and loads only what it needs. | `src/cli` |
+| `web` | The React app. Of `src/api` it takes types only, so no server code reaches a browser. | `src/api`, as types |
+| `scripts` | Builds the web app, puts it in the binary, and compiles that. | |
 
-Cargo's dependency graph is the layer check: `moot-api` cannot reach a socket or a file, and
-only `moot-server::store` names `rusqlite`. The table names the crates that shape the design. The full
-lists are in [rust-stack.md](references/rust-stack.md) and [web-stack.md](references/web-stack.md);
-ADR 0001 accepts both.
+The server and the CLI use nothing from npm. The packages in `package.json` are for the web app, its build and the tests.
 
 ## Stack
 
 | Layer | Choice |
 |---|---|
-| Server | Rust (edition 2024), tokio, axum 0.8 |
-| Database | SQLite through rusqlite (bundled), WAL, STRICT tables, FTS5; one writer connection, a few readers, called with `spawn_blocking` |
+| Server | TypeScript on Bun: `Bun.serve` for HTTP and WebSockets |
+| Database | SQLite through `bun:sqlite`, WAL, STRICT tables, FTS5; one connection, called directly. A query takes well under a millisecond, and nothing can come between the parts of a transaction |
 | Migrations | numbered SQL files applied at start, all new ones in one transaction, after a copy of the database is made; the version is `PRAGMA user_version`; a database from a newer moot is refused |
-| Schemas | `schemars` 1.x derive on every input, output and event type; nothing else describes a type |
-| MCP | `rmcp` 3.x, Streamable HTTP at `/mcp` |
-| CLI | clap, built at run time from the table |
-| Web | React 19, Vite 8, TypeScript 7, Tailwind 4, TanStack Query and Virtual, React Router; types from `openapi-typescript` 7.13.0, run with `npx` because it cannot be installed beside TypeScript 7 |
-| Components | shadcn/ui on Base UI, themed with Helico's tokens, all in `ui/src/components/ui/` |
-| Tests | `cargo test` through the real router on a temporary SQLite; Vitest; Playwright against the real binary |
+| Schemas | `src/api/schema.ts`, 170 lines: one definition gives the TypeScript type, the check at run time and the JSON Schema |
+| Passwords, hashes, keys | `Bun.password` (argon2id), `Bun.CryptoHasher`, Web Crypto |
+| MCP | Streamable HTTP at `/mcp`, written here: JSON-RPC over the same table |
+| CLI | `src/cli/args.ts`, a small parser made from the schemas |
+| Web | React 19, TypeScript 7, Tailwind 4, TanStack Query and Virtual, React Router; bundled by `Bun.build` |
+| Components | shadcn/ui on Base UI, themed with Helico's tokens, all in `web/src/components/ui/` |
+| Program | `bun build --compile --bytecode`: one file with the runtime, the server and the web app |
+| Tests | `bun test` for the server, the CLI and the web app's logic; Playwright against the compiled binary |
 
 ## Data
 
@@ -270,11 +276,15 @@ stdout only and notes on stderr, `--json` for one compact line, lists in one env
 kind of error ([contract](design/contract.md#on-the-command-line)). On the server's own
 machine: `serve`, `setup-link`, `reset-link <handle>`, `backup <dir>`.
 
+The login is in `$XDG_CONFIG_HOME/moot/login.json`, else `~/.config/moot/login.json`, and on a Mac
+`~/Library/Application Support/moot/login.json`; only its owner can read it. Its token goes to the server it was made on
+and to no other, also when `--server` names one.
+
 ## Web app
 
 ```
-ui/src/
-  api/         schema.gen.ts (generated), client.ts (call), events.ts (the socket, applyEvent)
+web/src/
+  api/         client.ts (call, and the types), messages.ts (the lists), events.ts (the socket, applyEvent)
   app/         shell, routes, keys, theme, boot
   features/    auth, sidebar, conversation, thread, search, files, people, settings, admin
   components/ui/   the design system; the only place that styles a primitive

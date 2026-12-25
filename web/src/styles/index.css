@@ -44,6 +44,25 @@
   ::selection { background-color: var(--selected); color: var(--text); } /* or each system brings a blue of its own */
 }
 
+/* What somebody wrote (ui.md, section 6, "Text"): Tailwind takes the looks from lists, tables and quotes. */
+@layer components {
+  .message-text {
+    overflow-wrap: anywhere;
+    > * + * { margin-top: 4px; }
+    > :not(pre, .group\/code, .overflow-x-auto) { max-width: 42.5rem; }
+    ul, ol { > li + li { margin-top: 2px; } }
+    ul { list-style: disc; padding-inline-start: 20px; }
+    ol { list-style: decimal; padding-inline-start: 24px; }
+    .contains-task-list { list-style: none; padding-inline-start: 0; }
+    strong, th { font-weight: 600; }
+    :not(pre) > code { border: 1px solid var(--border); border-radius: 4px; background: var(--code); padding: 1px 4px; font: 0.8125rem/1.25rem var(--font-mono); font-size: var(--text-code); }
+    blockquote { border-inline-start: 3px solid var(--border-strong); padding-inline-start: 12px; color: var(--text-dim); > * + * { margin-top: 4px; } }
+    table { border-collapse: collapse; }
+    th, td { border: 1px solid var(--border); padding: 4px 8px; text-align: start; }
+    hr { margin-block: 8px; }
+  }
+}
+
 /* A skeleton: nothing for 150 ms, because what is quick needs none, and then a slow fade. */
 @theme {
   --animate-appear: appear 1ms 150ms backwards;

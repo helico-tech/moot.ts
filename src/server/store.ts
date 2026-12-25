@@ -66,6 +66,7 @@ export class Store {
     // SQLite gives its other files the mode of this one.
     if (!existsSync(file)) closeSync(openSync(file, "a", 0o600));
     chmodSync(file, 0o600);
+    versionOf(file);
     const store = new Store(new Database(file, { create: true, strict: true }), clock);
     store.#db.run("PRAGMA journal_mode = WAL");
     store.#migrate(file);
@@ -78,19 +79,12 @@ export class Store {
   }
   /** Beside a running server. It changes nothing about the shape. */
   static beside(file: string, clock: Clock) {
-    const store = new Store(new Database(file, { readwrite: true, strict: true }), clock);
-    const { user_version: version } = store.#version();
-    if (version !== DATABASE_VERSION) {
-      store.close();
-      throw new Error(version > DATABASE_VERSION ? newer(version) : "Start the server once first: this data is from an older moot.");
-    }
-    return store;
+    if (versionOf(file) < DATABASE_VERSION) throw new Error("Start the server once first: this data is from an older moot.");
+    return new Store(new Database(file, { readwrite: true, strict: true }), clock);
   }
 
-  #version() { return this.#db.query<{ user_version: number }, []>("PRAGMA user_version").get()!; }
   #migrate(file?: string) {
-    const { user_version: version } = this.#version();
-    if (version > DATABASE_VERSION) { this.close(); throw new Error(newer(version)); }
+    const version = read(this.#db);
     if (version === DATABASE_VERSION) return;
     if (file && version > 0) {
       const copy = `${file}.v${version}`;
@@ -149,4 +143,13 @@ export class Store {
     this.#db.close();
   }
 }
-const newer = (version: number) => `This data is from a newer moot (database version ${version}, this moot knows ${DATABASE_VERSION}). Install the newer version, or restore a backup.`;
+const read = (db: Database) => db.query<{ user_version: number }, []>("PRAGMA user_version").get()!.user_version;
+/** The last one who closes a database moves what is in `-wal` into it, but one from a newer moot must stay as it is: so then it looks without a right to write. Without a `-wal` SQLite does not open it like that. */
+function versionOf(file: string) {
+  const db = new Database(file, existsSync(`${file}-wal`) ? { readonly: true } : { readwrite: true });
+  try {
+    const version = read(db);
+    if (version > DATABASE_VERSION) throw new Error(`This data is from a newer moot (database version ${version}, this moot knows ${DATABASE_VERSION}). Install the newer version, or restore a backup.`);
+    return version;
+  } finally { db.close(); }
+}

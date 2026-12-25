@@ -23,16 +23,16 @@ test.describe("the people of a channel", () => {
     await expect(page).toHaveURL(/\/c\/\d+\/people$/);
     await expect(pane(page)).toBeFocused();
     await expect(people).toHaveAttribute("aria-expanded", "true");
-    // Noor is deactivated, so she is not among them.
+    // Who is here comes first. Noor is deactivated, so she is not among them.
     await expect(names(page)).toHaveText([
-      "Aiko Tanaka 田中愛子", "Jonas Weber", "Lee", "Lucía Fernández", "Maximiliane von Hohenberg-Lichtenstein", "Mia Larsen", "Priya Nair", "Sam O'Neill",
-      "Tom Becker", "Workshop bot", "عمر حداد",
+      "Mia Larsen", "Priya Nair", "Tom Becker", "Aiko Tanaka 田中愛子", "Jonas Weber", "Lee", "Lucía Fernández", "Maximiliane von Hohenberg-Lichtenstein", "Sam O'Neill",
+      "Workshop bot", "عمر حداد",
     ]);
     await expect(pane(page).getByRole("listitem").filter({ hasText: "Workshop bot" })).toContainText("Bot@workshop-bot");
     const [chatBox, paneBox] = [await chat(page).boundingBox(), await pane(page).boundingBox()];
     expect([chatBox!.x + chatBox!.width, paneBox!.width]).toEqual([paneBox!.x, 400]);
 
-    for (const [typed, found] of [["LUCIA", ["Lucía Fernández"]], ["@omar", ["عمر حداد"]], [" be ", ["Jonas Weber", "Maximiliane von Hohenberg-Lichtenstein", "Tom Becker"]]] as const) {
+    for (const [typed, found] of [["LUCIA", ["Lucía Fernández"]], ["@omar", ["عمر حداد"]], [" be ", ["Tom Becker", "Jonas Weber", "Maximiliane von Hohenberg-Lichtenstein"]]] as const) {
       await find.fill(typed);
       await expect(names(page)).toHaveText([...found]);
     }
@@ -181,7 +181,7 @@ test.describe("the workspace", () => {
     await expect(name).toHaveValue("Harbour Cargo Bikes");
     await expect(page).toHaveTitle("Workspace · Harbour Cargo Bikes");
     await expect(button(other, "Harbour Cargo Bikes")).toBeVisible();
-    await expect(other).toHaveTitle("#general · Harbour Cargo Bikes");
+    await expect(other).toHaveTitle(/#general · Harbour Cargo Bikes$/);
 
     // It can be saved again. And what nobody has typed in changes along with the name.
     await name.fill("Harbour Bikes");
@@ -193,13 +193,12 @@ test.describe("the workspace", () => {
 
   test("has no page for who is not an admin", async () => {
     const page = await priya.open("/settings");
-    await expect(page.getByRole("navigation", { name: "Settings" }).getByRole("link")).toHaveText([/Back to chat/, /On this device/, /Invites/]);
+    await expect(page.getByRole("navigation", { name: "Settings" }).getByRole("link")).toHaveText([/Back to chat/, /Profile/, /Notifications/, /Password and sessions/, /Access tokens/, /People/, /Invites/]);
     await page.goto("/settings/workspace");
     await expect(page.getByRole("main").getByRole("heading", { name: "This page doesn’t exist", level: 1 })).toBeVisible();
     await expect(page.getByRole("textbox")).toHaveCount(0);
     const phone = await priya.open("/settings", { size: "phone" });
-    await expect(phone.getByRole("radio", { name: "System" })).toBeVisible();
-    await expect(phone.getByRole("link")).toHaveText([/Invites/]);
+    await expect(phone.getByRole("link")).toHaveText([/^Profile/, /^Notifications/, /^Password and sessions/, /^Access tokens/, /^People/, /^Invites/]);
   });
 
   test("is one step further on a phone, and back", async () => {
