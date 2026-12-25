@@ -36,6 +36,13 @@ export function typeOf(head: Uint8Array, said: string | null) {
 }
 export const megabytes = (bytes: number) => `${Number((bytes / 1e6).toFixed(1))} MB`;
 
+/** A slow line may take as long as it needs, as long as something comes. */
+const STILL = 30_000;
+function inTime<T>(work: Promise<T>) {
+  const late = Promise.withResolvers<never>(), timer = setTimeout(() => late.reject(new Error("nothing came")), STILL);
+  return Promise.race([work, late.promise]).finally(() => clearTimeout(timer));
+}
+
 export class Files {
   readonly #app: App;
   readonly dir: string;
@@ -59,7 +66,7 @@ export class Files {
       to = await open(part, "wx", 0o600);
       const reader = body.getReader();
       for (;;) {
-        const { done, value } = await reader.read().catch(() => { throw invalid("The request broke off."); });
+        const { done, value } = await inTime(reader.read()).catch(() => { void reader.cancel().catch(() => {}); throw invalid("The request broke off."); });
         if (done) break;
         if (size < head.length) head.set(value.subarray(0, head.length - size), size);
         size += value.length;

@@ -1,0 +1,10 @@
+20d 04:10 tom Do you have ten minutes for the holiday plan today?
+20d 04:02 mia After lunch. Bring the paper one, please.
+1d 04:12 tom The stock list, the drawings for the maker, and the compressor before Priya repaired it.
+^ stock-list-march.pdf, frame-drawings.zip, sad-seal.wav
+1d 04:03 mia That is the saddest seal I’ve ever heard.
+1d 04:02 tom I miss it a little.
+0d 03:22 mia Thank you for five o’clock. Is the cellar tidy?
+0d 03:19 tom It will be.
++ 0d 03:18 👍 mia
+0d 00:09 tom The kayak is at my brother’s until tomorrow. Don’t ask.

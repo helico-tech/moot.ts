@@ -150,6 +150,7 @@
 2d 04:57 omar Van is here. Pads, tubes, and a box that nobody ordered.
 2d 04:54 tom What’s in it?
 2d 04:49 omar 200 bells.
++ 2d 04:47 🔔 sam noor lee mia, 😂 tom lucia
 2d 04:48 noor Ha!
 2d 04:47 mia I swear that wasn’t me.
 2d 04:46 lucia The bells heard us
@@ -232,6 +233,7 @@ Last: write to people the way you would talk to them. No “with reference to”
 
 The form is in the blue folder, and Jonas puts the same one on the site this month. From April I look at the open claims every Monday at nine. It takes ten minutes if everybody has done the above, and an hour if not. I would like to have ten minutes. If something in here is wrong or silly, tell me before the end of the week, and I will change it. Thank you for reading this far, it’s more than most people do. And thank you, Noor, for the biscuits, and for three years of yellow labels.
 0d 23:38 lucia That’s the clearest text about claims I’ve ever read
++ 0d 23:36 👍 mia tom priya
 0d 23:37 tom Agreed. Thank you, Maximiliane.
 0d 23:25 aiko 前かごの写真を三枚撮りました。明るい方が一番きれいだと思います。
 0d 23:24 aiko Sorry, wrong window! That was for my sister. I took three pictures of the rack, and I like the bright one best.
@@ -242,6 +244,8 @@ The form is in the blue folder, and Jonas puts the same one on the site this mon
 0d 22:10 mia The keys, Noor. And the speech, Sam.
 0d 22:08 sam It’s four pages
 0d 21:49 noor Thank you all for three wonderful years. I’ll come by for the coffee, and I’ll look at the window every single time. Take care of the scarf.
++ 0d 21:46 ❤️ lucia mia priya aiko tom, 😭 lee sam, 👏 tom jonas omar, 🧣 sam lee, 🌸 aiko, ☕ mia omar
++ 0d 21:44 🚲 priya, 🔔 omar lee, 🎉 jonas, 🙏 maximiliane-hohenberg, 🥲 lucia, ⭐ priya
 0d 21:47 priya We will miss you!
 0d 21:46 lucia ❤️
 0d 21:40 mia The door is always open for you.
@@ -250,18 +254,39 @@ The form is in the blue folder, and Jonas puts the same one on the site this mon
 0d 06:02 priya Great, then it’s done today.
 0d 05:55 sam The window is lonely. I put the scarf on the counter.
 0d 05:43 lee can I do the next window?
-0d 05:42 mia Yes, please!
+0d 05:42 mia Yes, please! What do you have in mind?
+> 0d 05:38 lee bells!! we have 200 of them
+> 0d 05:37 sam We also have a kayak
+> 0d 05:36 tom No kayak.
+> 0d 05:33 priya The blue one by the water is free from noon, if you need a bike.
+> 0d 05:31 aiko Hang the bells on thread, and people will look up. I can bring some.
+> 0d 05:29 lee yes!! and they ring when the door opens?
+> 0d 05:28 mia They ring when the door opens. I love it.
++ 0d 05:27 🔔 lee sam omar
+> 0d 05:21 omar 187 are free. The other 13 are on bikes.
+> 0d 05:02 jonas Every time the door opens?
+> 0d 05:01 sam Every time, Jonas
+> 0d 04:50 lee where is the ladder
+> 0d 04:48 omar Cellar, next to the shelf that stands straight.
+> 0d 00:52 lee half of them hang now. it sounds like rain
+> 0d 00:50 mia Keep the scarf in it somewhere, for Noor.
 0d 05:18 jonas Somebody wrote `<script>alert(1)</script>` into the order form last night. It’s shown as text, as it should be.
 0d 05:17 sam What does it want?
 0d 05:16 jonas To know whether we’re asleep. We’re not.
 0d 04:43 lucia Three questions about the front rack since yesterday, and it isn’t even on the site.
+> 0d 04:40 omar Two more at the counter just now.
+> 0d 04:36 lucia Then I’ll write the text before lunch.
+x 0d 04:31
 0d 04:08 maximiliane-hohenberg The way to the trade fair in May: https://maps.example.com/route?from=harbour-bikes&to=trade-fair-hall-4&by=van&leave=2026-05-08T06:30&stops=bakery+petrol+the-bridge-that-is-always-closed+grandmother-of-sam+coffee+another-coffee+viewpoint+ferry+post-office+tunnel+toll+town-hall+museum-of-bells+fair&avoid=motorways-hills-and-long-que
 0d 03:59 tom That’s a long way to say “next town”.
 0d 03:57 maximiliane-hohenberg It has the toll in it. We go by train.
 0d 03:28 mia @tom can you be at the shop at five? The man from the bank wants to see the cellar.
-0d 03:26 tom Yes. I’ll hide the kayak.
+0d 03:26 tom Yes.
+~ 0d 03:25 Yes. I’ll hide the kayak.
++ 0d 03:23 😂 mia sam
 0d 02:50 aiko The pictures of the rack are done. I put them in the usual folder, the bright one is number 3.
 0d 02:49 aiko Number 5 is for Sam. It has a duck in it.
+> 0d 02:44 sam It hangs above my bench now.
 0d 02:47 sam 🦆🚲❤️
 0d 01:58 omar Soup?
 0d 01:57 lee Soup.
@@ -273,6 +298,7 @@ The form is in the blue folder, and Jonas puts the same one on the site this mon
 0d 00:35 priya It says 15 kilos. I still say more.
 0d 00:34 tom We say 15.
 0d 00:22 sam First order for the rack. Four minutes after I told a customer about it!
++ 0d 00:21 🎉 lucia jonas, 🚀 priya
 0d 00:20 mia 🎉
 0d 00:19 mia And Lee has started on the window. Go and see it from the street.
 0d 00:11 priya The tandem is done. Who wants to ride it with me?

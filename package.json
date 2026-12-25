@@ -14,6 +14,7 @@
     "e2e": "bun scripts/build.ts --test && playwright test --project=chromium --project=webkit",
     "shots": "bun scripts/build.ts --test && playwright test --project=shots",
     "gen": "bun scripts/gen.ts",
+    "speed": "bun scripts/speed.ts",
     "ci": "bun run check && bun scripts/gen.ts --check && bun run build && bun run test"
   },
   "devDependencies": {

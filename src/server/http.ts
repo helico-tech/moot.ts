@@ -144,7 +144,10 @@ export function http(app: App, assets = ASSETS) {
         throw invalid("Open this address as a WebSocket.");
       }
       if (method === "GET" && path === "/api/v1/openapi.json") return new Response((document ??= JSON.stringify(openapi())), { headers: { ...NO_STORE, "content-type": "application/json" } });
-      if (method === "POST" && path === "/api/v1/files") return upload(app, req, new URLSearchParams(query));
+      if (method === "POST" && path === "/api/v1/files") {
+        server.timeout(req, 0); // Bun's clock cuts a slow line without an answer; `take` has its own
+        return upload(app, req, new URLSearchParams(query));
+      }
       if (method === "POST") return operation(app, req, peer, path.startsWith("/api/v1/") ? path.slice("/api/v1/".length) : "");
       throw nothing();
     }
@@ -165,6 +168,8 @@ export function http(app: App, assets = ASSETS) {
     idleTimeout: 30,
     // Each address has a limit of its own, with an answer that says so.
     maxRequestBodySize: Number.MAX_SAFE_INTEGER,
+    // With `development: false` Bun shares the port, and a second moot would take half of the requests of the first.
+    reusePort: false,
     websocket: app.hub.websocket,
     async fetch(req: Request, server: Listening): Promise<Response | undefined> {
       let res: Response | undefined;
