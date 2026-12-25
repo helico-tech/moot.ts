@@ -13,7 +13,7 @@ import { InTab } from "@/lib/tab";
 import { cn } from "@/lib/utils";
 import { DeleteMessage, Pressed, Toolbar, type ToolbarHandle, useActions } from "./Actions";
 import { EditBox } from "./EditBox";
-import { useEditing } from "./editing";
+import { boxIn, useEditing } from "./editing";
 import { useLongPress } from "./press";
 import { Reactions } from "./Reactions";
 import { userOf, type Where } from "./where";
@@ -54,7 +54,7 @@ export const Message = memo(function Message({ message, where, joined = false, s
   const editing = useEditing(id, where.thread) && real && !gone, tools = useRef<ToolbarHandle>(null);
   const press = useLongPress(() => setPressed(true), phone && real && !gone && !editing);
 
-  useEffect(() => setFocused(false), [editing]); // the box takes the focus with it, and nobody says so
+  useEffect(() => { setFocused(false); setNear(false); }, [editing]); // the box or the menu goes from under the focus and the mouse, and nobody says so
 
   // While it is on its way the app reads for itself who is named. After that the server has said it.
   const mentions = useMemo(() => {
@@ -68,7 +68,7 @@ export const Message = memo(function Message({ message, where, joined = false, s
   const profile = (event: MouseEvent) => {
     event.stopPropagation();
     const to = `/c/${where.channel}`;
-    void navigate(`${to}/u/${user_id}`, { state: { from: to } });
+    void navigate(`${to}/u/${user_id}`, { state: { from: to, message: id } });
   };
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (event.target !== event.currentTarget || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !real) return;
@@ -99,21 +99,22 @@ export const Message = memo(function Message({ message, where, joined = false, s
             <time {...clock} className="text-xs text-faint tabular-nums opacity-0 group-hover/message:opacity-100 group-focus-visible/message:opacity-100">{shortTime(created_at)}</time>
           </span>
         ) : phone ? (
-          <button type="button" tabIndex={tab} onClick={profile} className="relative mt-0.5 size-9 shrink-0 rounded-full after:absolute after:-inset-1">{face}<span className="sr-only">{author.name}’s profile</span></button>
+          // 44 px to press, in the place of a face of 36.
+          <button type="button" tabIndex={tab} onClick={profile} className="-mx-1 -mt-0.5 -mb-1 size-11 shrink-0 rounded-full p-1">{face}<span className="sr-only">{author.name}’s profile</span></button>
         ) : <span onClick={profile} className="mt-0.5 size-9 shrink-0 cursor-pointer">{face}</span>}
         <div className={TEXT}>
           {!joined && (
             <div className="flex h-5 items-baseline gap-2 max-sm:h-[22px]">
               {phone ? <span data-slot="message-author" title={author.name} className="truncate text-base font-semibold">{author.name}</span> : (
-                <button type="button" data-slot="message-author" title={author.name} aria-label={`${author.name}’s profile`} tabIndex={tab} onClick={profile} className="-mt-0.5 truncate pt-0.5 text-base font-semibold hover:underline">{author.name}</button>
+                <button type="button" data-slot="message-author" title={author.name} aria-label={`${author.name}’s profile`} tabIndex={tab} onClick={profile} className="relative -mt-0.5 truncate pt-0.5 text-base font-semibold hover:underline">{author.name}</button>
               )}
               {author.kind === "bot" && <Tag className="self-center">Bot</Tag>}
               <time {...clock} className={cn("shrink-0 text-xs tabular-nums", lit ? "text-muted-foreground" : "text-faint")}>{at}</time>
             </div>
           )}
           {editing ? <EditBox message={message} onDelete={() => setAsks(true)} />
-            : text !== "" && <Slow on={sending?.failed === null}><Markdown text={text} mentions={mentions} dm={where.kind === "dm"} after={edited || null} /></Slow>}
-          {files.length > 0 && <FileViews message={message} where={where} tab={tab} spaced={text !== ""} />}
+            : text !== "" && <Slow on={sending?.failed === null}><Markdown text={text} message={id} mentions={mentions} dm={where.kind === "dm"} after={edited || null} /></Slow>}
+          {files.length > 0 && <FileViews message={message} where={where} tab={tab} spaced={text !== "" || !joined} />}
           {sending?.failed != null && <NotSent {...sending} />}
           {reactions.length > 0 && <Reactions message={message} where={where} tab={tab} />}
           <ThreadLine message={message} where={where} tab={tab} news={news} onOpen={actions.thread} />
@@ -134,7 +135,7 @@ export const Message = memo(function Message({ message, where, joined = false, s
         onPointerEnter={() => setNear(true)}
         onPointerLeave={() => setNear(false)}
         onFocus={({ target }) => setFocused(target.matches(":focus-visible"))}
-        onBlur={() => setFocused(false)}
+        onBlur={({ currentTarget, relatedTarget }) => { if (!currentTarget.contains(relatedTarget)) setFocused(false); }}
         {...press}
         className={cn(
           "group/message relative flex gap-3 px-(--gutter) transition-colors -outline-offset-2 hover:bg-row-hover max-sm:select-none max-sm:[-webkit-touch-callout:none]",
@@ -163,11 +164,13 @@ function Slow({ on, children }: { on: boolean; children: ReactNode }) {
 }
 
 function NotSent({ failed, again, drop }: Sending) {
+  // The button goes, and the focus would go with it.
+  const press = (run: () => void) => ({ currentTarget }: MouseEvent) => { boxIn(currentTarget.closest("aside, main"))?.focus({ preventScroll: true }); run(); };
   return (
     <div role="alert" className="flex flex-wrap items-center gap-x-1 text-sm">
       <span className="mr-1 text-destructive">{failed === "Not sent." ? failed : `Not sent. ${failed}`}</span>
-      <Button size="sm" variant="ghost" className="text-link" onClick={again}>Try again</Button>
-      <Button size="sm" variant="ghost" onClick={drop}>Delete</Button>
+      <Button size="sm" variant="ghost" className="text-link" onClick={press(again)}>Try again</Button>
+      <Button size="sm" variant="ghost" onClick={press(drop)}>Delete</Button>
     </div>
   );
 }

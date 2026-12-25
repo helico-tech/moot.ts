@@ -171,6 +171,90 @@ test("E2-10 a message with the keyboard alone: react, open its thread, and back 
   await expect(message).toBeFocused();
 });
 
+test("Tab goes from a message through its toolbar to the box, and back to it @webkit", async ({ server }) => {
+  const mia = await server.setup(), ben = await server.join("ben", "Ben Okafor");
+  await says(ben, "one");
+  const page = await mia.open("/c/1"), box = page.getByRole("textbox", { name: "Message #general" });
+  await expect(said(page, "one")).toBeVisible();
+  await expect(box).toBeFocused();
+  await said(page, "one").focus();
+  for (const name of ["Ben Okafor’s profile", "React to Ben Okafor’s message", "Reply to Ben Okafor’s message in thread", "More for Ben Okafor’s message"]) {
+    await page.keyboard.press("Tab");
+    await expect(button(page, name)).toBeFocused();
+  }
+  await page.keyboard.press("Tab");
+  await expect(box).toBeFocused();
+  await expect(page.getByRole("toolbar")).toHaveCount(0);
+});
+
+test("a profile leads back to the message it was opened from @webkit", async ({ server }) => {
+  const mia = await server.setup(), ben = await server.join("ben", "Ben Okafor");
+  await says(ben, "one");
+  await says(ben, "ask @mia");
+  await says(mia, "two");
+  const page = await mia.open("/c/1"), profile = page.getByRole("complementary", { name: "Profile in #general" });
+  for (const [text, opener] of [["one", said(page, "one").getByRole("button", { name: "Ben Okafor’s profile" })], ["ask", page.getByRole("link", { name: "@mia" })]] as const) {
+    await opener.click();
+    await expect(profile).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(profile).toHaveCount(0);
+    await expect(log(page).getByRole("article").filter({ hasText: text })).toBeFocused();
+  }
+});
+
+test("after a delete the focus is on the next message, or the one before, or in the box @webkit", async ({ server }) => {
+  const mia = await server.setup(), ben = await server.join("ben", "Ben Okafor");
+  for (const text of ["one", "two", "three"]) await says(mia, text);
+  await says(ben, "an answer", { thread: (await says(mia, "root")).id });
+  const page = await mia.open("/c/1"), box = page.getByRole("textbox", { name: "Message #general" }), deleted = page.getByRole("article", { name: /^Deleted message/ });
+  const remove = async (text: string) => {
+    await said(page, text).focus();
+    await page.keyboard.press("Delete");
+    await expect(button(page, "Cancel")).toBeFocused();
+    await button(page, "Delete").press("Enter");
+    await expect(page.getByRole("alertdialog")).toHaveCount(0);
+    await expect(said(page, text)).toHaveCount(0);
+  };
+  await expect(said(page, "root")).toBeVisible();
+  await expect(box).toBeFocused();
+  await remove("two");
+  await expect(said(page, "three")).toBeFocused();
+  await remove("root");
+  await expect(deleted).toBeFocused(); // it leaves its place
+  await says(mia, "last");
+  await remove("last");
+  await expect(deleted).toBeFocused();
+  // The message of a thread without answers closes the pane with it.
+  await said(page, "one").focus();
+  await page.keyboard.press("t");
+  const pane = page.getByRole("complementary", { name: "Thread in #general" });
+  await expect(pane.getByRole("textbox")).toBeFocused();
+  await pane.getByRole("article").focus();
+  await page.keyboard.press("Delete");
+  await button(page, "Delete").press("Enter");
+  await expect(pane).toHaveCount(0);
+  await expect(box).toBeFocused();
+});
+
+test("the toolbar goes with the mouse after an edit from its menu @webkit", async ({ server }) => {
+  const mia = await server.setup();
+  await says(mia, "fox");
+  await says(mia, "hen");
+  const page = await mia.open("/c/1"), edit = page.getByRole("group", { name: "Edit message" });
+  for (const end of ["Escape", "Enter"]) {
+    await said(page, "fox").hover();
+    await button(page, "More for Mia Larsen’s message").click();
+    await item(page, "Edit");
+    await expect(edit.getByRole("textbox")).toBeFocused();
+    await page.keyboard.press(end);
+    await expect(edit).toHaveCount(0);
+    await page.getByRole("textbox", { name: "Message #general" }).click();
+    await said(page, "hen").hover();
+    await expect(said(page, "hen").getByRole("toolbar")).toBeVisible();
+    await expect(page.getByRole("toolbar")).toHaveCount(1);
+  }
+});
+
 test("E2-03 a mention stands out for who is named, and is no more than new for the others", async ({ server }) => {
   const mia = await server.setup(), ben = await server.join("ben", "Ben Okafor"), cara = await server.join("cara", "Cara Silva");
   const { id } = await ben.api("channel.create", { name: "random" });
@@ -313,6 +397,19 @@ test.describe("files", () => {
     await button(page, "Delete").click();
     await expect(card).toHaveCount(0);
     await expect(said(other, "the plan")).toBeVisible();
+    await expect(said(page, "the plan")).toBeFocused();
+
+    // Without a text the message goes with its last file. Until then its picture stands apart from the name.
+    await says(ben, "from Ben");
+    await sends(page, "", [{ name: "a.png", type: "image/png", body: PNG }]);
+    const [message, picture] = [(await log(page).getByRole("article").last().boundingBox())!, (await button(page, "Open a.png").boundingBox())!];
+    expect(Math.round(picture.y - message.y)).toBe(36); // 8, the name in 20, and 8
+    await button(page, "Open a.png").hover();
+    await button(page, "More for a.png").click();
+    await item(page, "Delete file");
+    await button(page, "Delete").click();
+    await expect(button(page, "Open a.png")).toHaveCount(0);
+    await expect(said(page, "from Ben")).toBeFocused();
   });
 });
 
@@ -331,6 +428,26 @@ test("on a phone a pressed message has its sheet", async ({ server }) => {
   await expect(page).toHaveURL(`/c/1/t/${id}`);
   await page.goBack();
   await expect(said(page, "press me")).toBeInViewport();
+});
+
+test("on a phone one writes in the message that one edits, after its text @webkit", async ({ server }) => {
+  const mia = await server.setup(), page = await mia.open("/c/1", { size: "phone" }), box = page.getByRole("textbox", { name: "Message #general" });
+  await box.fill("tom says");
+  await button(page, "Send").tap();
+  await expect(log(page).locator('[data-message]:not([data-message^="-"])')).toHaveCount(1); // the server has it
+  await hold(page, "tom says");
+  await button(page, "Edit").tap();
+  await expect(page.locator("[data-slot=sheet]")).toHaveCount(0);
+  const edit = page.getByRole("group", { name: "Edit message" }).getByRole("textbox");
+  await expect(edit).toBeFocused();
+  await page.keyboard.type("ZZ");
+  await expect(edit).toHaveValue("tom saysZZ");
+  await expect(box).toHaveValue("");
+  await button(page, "Cancel").tap();
+  await hold(page, "tom says");
+  await button(page, "Delete").tap();
+  await expect(page.locator("[data-slot=sheet]")).toHaveCount(0);
+  await expect(page.getByRole("alertdialog").getByRole("button", { name: "Cancel" })).toBeFocused();
 });
 
 test("on a phone every kind of message stays inside the screen", async ({ server, page }) => {

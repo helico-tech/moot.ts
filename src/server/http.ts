@@ -4,7 +4,7 @@ import { openapi } from "../api/openapi";
 import { isOp } from "../api/ops";
 import type { App } from "./app";
 import { ASSETS, type Asset } from "./assets";
-import { addressOf, Browser, type Cx, hash, keyOf, lookUp } from "./auth";
+import { addressOf, Browser, type Cx, hash, keyOf, lookUp, touchToken } from "./auth";
 import { newStream, type Stream } from "./events";
 import { asFail, Fail, forbidden, invalid, notFound, signInFirst } from "./fail";
 import { mcp } from "./mcp";
@@ -77,6 +77,7 @@ async function upload(app: App, req: Request, query: URLSearchParams): Promise<R
   try {
     const caller = lookUp(app, keyOf(app, req.headers));
     if (!caller) throw signInFirst();
+    touchToken(app, caller);
     app.limits.upload(caller.id);
     const side = (name: string) => { const n = Number(query.get(name)); return Number.isInteger(n) && n >= 1 && n <= 65_535 ? n : undefined; };
     const width = side("width"), height = side("height");
@@ -94,6 +95,7 @@ async function upload(app: App, req: Request, query: URLSearchParams): Promise<R
 function download(app: App, req: Request, id: string): Response {
   const caller = lookUp(app, keyOf(app, req.headers, { checkOrigin: false }));
   if (!caller) throw signInFirst();
+  touchToken(app, caller);
   if (!/^\d{1,15}$/.test(id)) throw notFound("This file doesn’t exist.");
   return app.files.answer(app.store.read((tx) => readableFile(tx, Number(id), caller.id)), req.headers);
 }

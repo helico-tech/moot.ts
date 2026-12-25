@@ -3,15 +3,12 @@ import { useLocation, useNavigate } from "react-router";
 import type { Boot } from "@/api/events";
 import { moveArea } from "@/app/areas";
 import type { Start } from "@/app/boot";
+import { useChannelForm, useInvite, useNewMessage, usePalette, useShortcuts } from "@/app/dialogs";
 import { KEYS } from "@/app/keys";
-import { useChannelForm } from "@/features/channels/ChannelForm";
-import { useInvite } from "@/features/invites/InvitePeople";
-import { useNewMessage } from "@/features/people/NewMessage";
+import type { From } from "@/app/lateDialog";
 import { neighbour } from "@/features/sidebar/rows";
 import { pressed } from "@/lib/keys";
-import { type Commands as All, CommandsContext, type From } from "./context";
-import { Palette } from "./Palette";
-import { useShortcuts } from "./Shortcuts";
+import { type Commands as All, CommandsContext } from "./context";
 
 type Props = {
   start: Start;
@@ -36,23 +33,22 @@ export function Commands({ start: { boot, end, signOut }, openId, children }: Pr
 }
 
 function Dialogs({ ref, boot, openId, signOut }: { ref: Ref<All>; boot: Boot; openId: number | undefined; signOut: () => void }) {
-  const { ask: newChannel, dialog: channelDialog } = useChannelForm(), { invite, dialog: inviteDialog } = useInvite();
+  const { ask: newChannel, dialog: channelDialog } = useChannelForm(), { ask: invite, dialog: inviteDialog } = useInvite();
   const { ask: newMessage, dialog: messageDialog } = useNewMessage(boot), { ask: shortcuts, dialog: shortcutsDialog } = useShortcuts();
-  const navigate = useNavigate(), { pathname } = useLocation(), [open, setOpen] = useState(false), [opener, setOpener] = useState<Element | null>(null);
-  const palette = ({ currentTarget }: From) => { setOpener(currentTarget); setOpen(true); };
-  const commands: All = { palette, newMessage, newChannel, invite, shortcuts };
-  useImperativeHandle(ref, () => commands);
+  const navigate = useNavigate(), { pathname } = useLocation();
 
   const [recent, setRecent] = useState<number[]>([]);
   if (openId !== undefined && recent[0] !== openId) setRecent([openId, ...recent.filter((id) => id !== openId)]);
+  const { ask: palette, dialog: paletteDialog } = usePalette({ boot, recent, signOut });
+  useImperativeHandle(ref, () => ({ palette, newMessage, newChannel, invite, shortcuts }));
 
   const press = useEffectEvent((event: KeyboardEvent) => {
+    if (event.key === "Meta" || event.key === "Control") usePalette.fetch(); // it is there before the K, or what is typed next would go to the page
     if (event.defaultPrevented || event.isComposing) return;
     const is = (keys: string) => pressed(event, keys);
     const from = { currentTarget: document.activeElement ?? document.body };
     const go = (run: () => void) => { event.preventDefault(); run(); };
-    if (open && is(KEYS.palette)) return go(() => setOpen(false));
-    if (document.querySelector("[data-slot=palette], [data-slot=dialog], [data-slot=sheet]")) return; // the page behind it waits
+    if (document.querySelector(":is([data-slot=palette], [data-slot=dialog], [data-slot=sheet]):not([data-ending-style])")) return; // the page behind it waits, and the palette has its own
     if (is(KEYS.palette)) return go(() => palette(from));
     if (is(KEYS.newMessage)) return go(() => newMessage(from));
     if (is(KEYS.shortcuts)) return go(() => shortcuts(from));
@@ -78,7 +74,7 @@ function Dialogs({ ref, boot, openId, signOut }: { ref: Ref<All>; boot: Boot; op
 
   return (
     <>
-      <Palette boot={boot} open={open} onClose={() => setOpen(false)} opener={opener} commands={commands} recent={recent} signOut={signOut} />
+      {paletteDialog}
       {channelDialog}
       {inviteDialog}
       {messageDialog}

@@ -10,7 +10,7 @@ import type { Changed } from "./Login";
 import { useToken } from "./token";
 
 /** `/reset#<token>`: whoever lost their password chooses a new one with the link of an admin. */
-export function Reset() {
+export default function Reset() {
   const navigate = useNavigate(), token = useToken("/reset"), { minPassword } = useServer();
   const [password, setPassword] = useState(""), [wrong, setWrong] = useState<string>(), [failure, setFailure] = useState<string>();
   const [ended, setEnded] = useState<string>(), [sending, setSending] = useState(false);

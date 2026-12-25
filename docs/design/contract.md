@@ -129,7 +129,7 @@ the same.
 | `unavailable` | 503 | 6 | the database is busy, the server is stopping, or the disk is full ("The server’s disk is full. Ask the person who runs it to make room."); try again |
 
 The list is closed. The CLI uses exit 2 for its own usage errors, 3 when nobody is signed in, and 6
-when it cannot reach the server. With `--json` it prints an error as one line on stderr:
+when it cannot reach the server. With `--json`, which every command that asks a server takes, it prints an error as one line on stderr:
 `{"error":{"code","message","field","status","retryable"}}`, `retryable` for exit 6 only. `status` is the HTTP status, and
 `null` when the error is not from the server. A usage error is `invalid` then, and a server that cannot be reached `unavailable`.
 
@@ -797,7 +797,7 @@ only moves forward; an older message changes nothing. A reply's id and a deleted
 - `thread` may be a reply's id: the reply goes to that reply's root. A deleted root that still shows
   (section 6) can be replied to.
 - `nonce` makes a retry safe: a second send with the same nonce by the same user returns the first
-  message as it is now, and writes nothing. Clients always send one.
+  message as it is now, and writes nothing. A client that may send again always sends one.
 - Sending does not move the sender's read mark; your own messages never count as unread.
 - In a DM with a deactivated user: allowed, and it reaches nobody.
 - After the commit: push notifications (section 6), then `typing` is over for clients that see the
@@ -1217,8 +1217,8 @@ only the SHA-256 of it. The one exception is an outgoing webhook's signing key.
 
 | Secret | Form | Works until |
 |---|---|---|
-| Session | cookie `moot_session` (`__Host-moot_session` on HTTPS), `Path=/; HttpOnly; SameSite=Lax; Max-Age=7776000`, and `Secure` on HTTPS | 90 days after its last use. Use moves `last_used_at` and sends the cookie again, at most once an hour; when that write fails it is logged and the request goes on. The server reads only the name that fits the request |
-| API token | `moot_` + 43 characters, `Authorization: Bearer` | removed. It has its user's rights |
+| Session | cookie `moot_session` (`__Host-moot_session` on HTTPS), `Path=/; HttpOnly; SameSite=Lax; Max-Age=7776000`, and `Secure` on HTTPS | 90 days after its last use. Use moves `last_used_at` and sends the cookie again, at most once an hour; when that write fails it is logged and the request goes on. An operation is a use; a file or the stream alone is not. The server reads only the name that fits the request |
+| API token | `moot_` + 43 characters, `Authorization: Bearer` | removed. It has its user's rights. Any use moves `last_used_at`, also a file or the stream, at most once an hour |
 | Setup link | `<url>/setup#<token>` | setup is done, or a new link is made. `moot serve` makes and prints one at each start while there is no user; `moot setup-link` makes another. Only the latest works |
 | Invite link | `<url>/invite#<token>` | 1 to 30 days (7), 1 to 100 uses (10), or withdrawn |
 | Reset link | `<url>/reset#<token>` | 24 hours, one use, a newer one for the same person, or deactivation. The same from `moot reset-link <handle>` on the server |

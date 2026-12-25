@@ -131,7 +131,7 @@ test("an address with nothing stays that while others make channels, until one h
   await go.focus();
   const again = page.waitForResponse("**/api/v1/channel.list");
   await mia.api("channel.create", { name: "ideas" });
-  await (await again).finished();
+  await again;
   await expect(mine(page)).toHaveText(["general", "ideas", "Browse channels"]);
   await expect(go).toBeFocused();
   await mia.api("channel.create", { name: "plans" });
@@ -304,8 +304,11 @@ test.describe("with the demo team", () => {
 
   test("leaving happens at once, and Undo brings one back @webkit", async () => {
     const page = await mia.open("/c/random"), tab = await mia.open("/"), hers = await priya.open("/c/random");
+    mia.expectErrors(/403.*channel\.mark_read/); // she can be out of it before the page has said what she read there
     await expect(button(hers, "11 people")).toBeVisible();
     await expect(mine(tab).filter({ hasText: "random" })).toHaveCount(1);
+    const level = async () => (await mia.api("channel.show", { channel: "random" })).me?.notify;
+    await mia.api("channel.set_notify", { channel: "random", notify: "none" });
     await inMenu(page, "Leave channel");
     await expect(page.getByText("You left #random.")).toBeVisible();
     await expect(chat(page, "general")).toBeVisible();
@@ -314,6 +317,7 @@ test.describe("with the demo team", () => {
     await button(page, "Undo").click();
     for (const where of [page, tab]) await expect(mine(where).filter({ hasText: "random" })).toHaveCount(1);
     await expect(button(hers, "11 people")).toBeVisible();
+    await expect.poll(level).toBe("none"); // it is as quiet as it was
 
     // Nobody leaves #general, and it is not archived: everyone is in it.
     await page.goto("/c/general");

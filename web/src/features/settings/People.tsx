@@ -30,7 +30,7 @@ const TAG: Partial<Record<Role, string>> = { owner: "Owner", admin: "Admin" };
 export function People() {
   const boot = useBoot(), { me: { user: me }, users } = boot, admin = isAdmin(boot);
   const qc = useQueryClient(), navigate = useNavigate(), { contains } = useFinder(), [typed, setTyped] = useState("");
-  const { invite, dialog } = useInvite(), { ask, dialog: asks } = useAsk(), { make, dialog: link } = useResetLink();
+  const { ask: invite, dialog } = useInvite(), { ask, dialog: asks } = useAsk(), { make, dialog: link } = useResetLink();
 
   const change = async (work: Promise<User>) => {
     try { putUser(qc, await work); } catch (error) { toast(words(error), { kind: "error" }); }

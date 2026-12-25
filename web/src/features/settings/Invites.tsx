@@ -14,7 +14,7 @@ import { useAsk } from "./useAsk";
 
 /** `/settings/invites`: the links that still let somebody in. Yours, and for an admin everyone's. */
 export function Invites() {
-  const { me, users } = useBoot(), qc = useQueryClient(), { invite, dialog } = useInvite(), { ask, dialog: asks } = useAsk();
+  const { me, users } = useBoot(), qc = useQueryClient(), { ask: invite, dialog } = useInvite(), { ask, dialog: asks } = useAsk();
   const { data, error, refetch } = useQuery({ queryKey: INVITES, queryFn: ({ signal }) => call("invite.list", {}, signal) });
   if (!data) return error ? <Failed what="the invites" again={refetch} /> : <InvitesSkeleton />;
 

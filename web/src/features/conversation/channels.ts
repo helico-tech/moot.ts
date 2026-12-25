@@ -44,7 +44,7 @@ export function useChannel(at: string | undefined) {
   return { ...rest, channel: yours ?? channelAt(rest.channels, at) ?? channelAt(known, at) };
 }
 
-/** Puts you in a public channel: here at once, and out of it again when the server says no. */
+/** Puts you in a public channel: here at once, and out of it again when the server says no. Says whether it went well. */
 export async function join(qc: QueryClient, channel: Channel) {
   const read = channel.last_message_id ?? 0;
   // Only your place in it is new: `channel` can be old by now, as after an "Undo", and the events have said more since.
@@ -55,10 +55,12 @@ export async function join(qc: QueryClient, channel: Channel) {
   place(channel.member_count + 1, { channel_id: channel.id, last_read_id: read, notify: null, unread_count: 0, mention_count: 0, unread_thread_ids: [], counted_to: read });
   try {
     putChannel(qc, await call("channel.join", { channel: channel.id }));
+    return true;
   } catch (error) {
     place(channel.member_count, null);
     void qc.invalidateQueries({ queryKey: CHANNELS });
     toast(words(error), { kind: "error" });
+    return false;
   }
 }
 

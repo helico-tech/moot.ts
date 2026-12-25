@@ -14,6 +14,7 @@ test("the short name comes first, then what starts with the text, then a later w
   expect(names[0]).toContain("cat");
   const starts = names.findLastIndex((of) => of.some((name) => name.startsWith("cat"))), later = names.findIndex((of) => !of.some((name) => name.startsWith("cat")));
   expect(starts).toBeLessThan(later);
+  expect(found("bicycle")[0]!.emoji).toBe("🚲"); // a keyword that is the very word, before no_bicycles
   expect(found("happy").length).toBeGreaterThan(0); // no short name has it
 });
 

@@ -13,7 +13,7 @@ import { PasswordInput } from "@/components/ui/password-input";
 import { Card, Submit } from "./Card";
 
 /** Where everybody goes who is not signed in. */
-export function Login() {
+export default function Login() {
   const { name, needsSetup, isPending } = useServer(), qc = useQueryClient();
   // Whatever was read is nothing for the next one who signs in here.
   useEffect(() => qc.removeQueries({ predicate: ({ queryKey }) => queryKey[0] !== INFO[0] }), [qc]);

@@ -20,6 +20,8 @@ type Said = {
   /** `@channel` is nothing in a direct message. */
   dm: boolean;
   after: ReactNode;
+  /** The message it is the text of: closing a profile that was opened from it leads back there. */
+  message?: number;
 };
 const Said = createContext<Said>({ mentions: [], dm: false, after: null });
 
@@ -27,7 +29,7 @@ const CHIP = "rounded-sm px-1 font-medium";
 const LINK = "text-link underline decoration-1 underline-offset-2";
 
 function Mention({ handle, children }: { handle: string; children: ReactNode }) {
-  const { mentions, dm } = use(Said), tab = use(InTab), { users, me } = useBoot(), at = useParams().channel;
+  const { mentions, dm, message } = use(Said), tab = use(InTab), { users, me } = useBoot(), at = useParams().channel;
   if (handle === "channel") return dm ? children : <span className={cn(CHIP, "bg-brand-soft text-link group-data-for-me/message:bg-background")}>{children}</span>;
   const user = users.find((one) => one.handle === handle && mentions.includes(one.id));
   if (!user) return children;
@@ -36,7 +38,7 @@ function Mention({ handle, children }: { handle: string; children: ReactNode }) 
     <Tooltip text={user.name}>
       <Link
         to={`/c/${at}/u/${user.id}`}
-        state={{ from: `/c/${at}` }}
+        state={{ from: `/c/${at}`, message }}
         tabIndex={tab}
         className={cn(CHIP, mine ? "bg-primary text-primary-foreground" : "bg-brand-soft text-link group-data-for-me/message:bg-background")}
       >
@@ -92,6 +94,11 @@ const components: Components = {
   input: ({ checked }) => <span role="img" aria-label={checked ? "Done" : "To do"} className="mr-1">{checked ? "☑" : "☐"}</span>,
   pre: ({ children }) => <Block>{children}</Block>,
   table: ({ children }) => <div className="max-w-200 overflow-x-auto"><table>{children}</table></div>,
+  // The numbers stand in the indent, which has room for two digits.
+  ol: ({ node, ...props }) => {
+    const last = (props.start ?? 1) + (node?.children.filter((child) => child.type === "element").length ?? 0) - 1, more = String(last).length - 2;
+    return <ol {...props} style={more > 0 ? { paddingInlineStart: `calc(28px + ${more}ch)` } : undefined} />;
+  },
   // The headings of the page are those of the app.
   h1: strong, h2: strong, h3: strong, h4: strong, h5: strong, h6: strong,
   span: ({ node: _, ...props }) => {
@@ -128,9 +135,9 @@ type Props = Partial<Said> & { text: string; className?: string };
 const NOBODY: number[] = [];
 
 /** What somebody wrote, as Markdown. HTML in it is shown as the letters it is: there is no rehype-raw here, and there must never be. */
-export const Markdown = memo(function Markdown({ text, mentions = NOBODY, dm = false, after = null, className }: Props) {
+export const Markdown = memo(function Markdown({ text, mentions = NOBODY, dm = false, after = null, message, className }: Props) {
   const more = after !== null, parsed = useMemo(() => render(text, more), [text, more]);
-  const said = useMemo(() => ({ mentions, dm, after }), [mentions, dm, after]);
+  const said = useMemo(() => ({ mentions, dm, after, message }), [mentions, dm, after, message]);
   return (
     <div data-slot="message-text" dir="auto" className={cn("message-text", "text-base", className)}>
       <Said value={said}>{isEmoji(text) ? <div data-slot="message-emoji" className="text-[1.75rem] leading-9">{parsed}</div> : parsed}</Said>

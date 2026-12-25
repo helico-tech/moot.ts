@@ -89,14 +89,22 @@ export const lookUp = (app: App, key: Key | undefined) =>
   key && app.store.read((tx) => (key.kind === "session" ? sessionCaller : tokenCaller)(tx, key.hash));
 export const tokenOnly = (app: App, headers: Headers) => (bearer(headers) === undefined ? undefined : lookUp(app, keyOf(app, headers)));
 
-/** Notes that a session or token is used, at most once an hour. The browser then gets its cookie again. When this fails, the call goes on. */
-export function touch(app: App, { caller, browser }: Cx) {
-  if (!caller) return;
+/** Notes that a session or token is used, at most once an hour: whether it did now. When this fails, the call goes on. */
+function noteUse(app: App, { key, used_at }: Caller) {
   const now = app.clock.now();
-  if (caller.used_at !== null && now - caller.used_at < HOUR) return;
-  try {
-    if (app.store.write((tx) => useKey(tx, caller.key, now - HOUR)) && caller.key.kind === "session") browser.again();
-  } catch (error) { app.log(`Cannot note that a session or token was used: ${asFail(error).code}`); }
+  if (used_at !== null && now - used_at < HOUR) return false;
+  try { return app.store.write((tx) => useKey(tx, key, now - HOUR)); } catch (error) {
+    app.log(`Cannot note that a session or token was used: ${asFail(error).code}`);
+    return false;
+  }
+}
+/** For an operation. The browser then gets its cookie again. */
+export function touch(app: App, { caller, browser }: Cx) {
+  if (caller && noteUse(app, caller) && caller.key.kind === "session") browser.again();
+}
+/** For a file or a stream, where no cookie goes with the answer. A session is left alone: noted here, its next operation would not send the cookie. */
+export function touchToken(app: App, caller: Caller) {
+  if (caller.key.kind === "token") noteUse(app, caller);
 }
 
 /** argon2id, 19 MiB, 2 passes, 1 lane; at most 4 at a time. Never with a transaction open. */

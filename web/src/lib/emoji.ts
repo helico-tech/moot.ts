@@ -31,19 +31,21 @@ export function recentEmoji() {
 }
 export const usedEmoji = (emoji: string) => keepMine("emoji", JSON.stringify([...new Set([emoji, ...recentEmoji()])].slice(0, RECENT)));
 
-/** How well it fits, 0 best. Its own names come before what else it is found by. */
+/** How well it fits, 0 best. Its own names come before what else it is found by, unless that is the very word. */
 function rank({ names, tags }: Emoji, word: string) {
   if (names.includes(word)) return 0;
   if (names.some((name) => name.startsWith(word))) return 1;
-  if (names.some((name) => name.includes(`_${word}`))) return 2;
-  if (tags.some((tag) => tag.startsWith(word.replaceAll("_", " ")))) return 3;
-  return names.some((name) => name.includes(word)) ? 4 : 5;
+  const words = word.replaceAll("_", " ");
+  if (tags.includes(words)) return 2; // "bicycle" is not first of all no_bicycles
+  if (names.some((name) => name.includes(`_${word}`))) return 3;
+  if (tags.some((tag) => tag.startsWith(words))) return 4;
+  return names.some((name) => name.includes(word)) ? 5 : 6;
 }
 
 /** Found by short name and keyword, the best first. Of those that fit as well the ones come first that one uses. */
 export function searchEmoji(all: Emoji[], typed: string, recent: string[] = []) {
   const word = typed.trim().toLowerCase().replace(/^:|:$/g, "").replace(/[\s_]+/g, "_");
   const used = (emoji: Emoji) => { const at = recent.indexOf(emoji.emoji); return at < 0 ? recent.length : at; };
-  return all.map((emoji) => ({ emoji, fits: rank(emoji, word) })).filter(({ fits }) => fits < 5)
+  return all.map((emoji) => ({ emoji, fits: rank(emoji, word) })).filter(({ fits }) => fits < 6)
     .sort((a, b) => a.fits - b.fits || used(a.emoji) - used(b.emoji)).map(({ emoji }) => emoji);
 }

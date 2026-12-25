@@ -87,6 +87,7 @@ test("a thread that never was closes and says so", async ({ server }) => {
   const page = await mia.open("/c/1/t/99999");
   await expect(page.getByText("That message is gone.")).toBeVisible();
   await expect(page).toHaveURL("/c/1");
+  await expect(page.getByRole("textbox", { name: "Message #general" })).toBeFocused();
 });
 
 test("each thread has a draft of its own, and one that fails to go stays in it", async ({ server }) => {

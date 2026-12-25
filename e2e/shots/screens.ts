@@ -300,7 +300,7 @@ export const screens: Screen[] = [
     before: ownServer,
   },
   { id: "home/workspace-menu", path: "/", reach: (page) => page.getByRole("button", { name: "Harbour Bikes" }).click() },
-  { id: "home/user-menu", path: "/", reach: (page) => page.getByRole("button", { name: "Mia Larsen" }).click() },
+  { id: "home/user-menu", path: "/", reach: (page) => page.getByRole("button", { name: "Mia Larsen", exact: true }).click() },
   { id: "home/member", path: "/", as: PRIYA },
   { id: "conversation/long", path: "/c/general" },
   { id: "conversation/first-message", path: "/c/general", reach: toStart },
@@ -419,7 +419,12 @@ export const screens: Screen[] = [
     before: (page) => page.route("**/api/v1/message.list", (route) => ((route.request().postDataJSON() as { thread?: number }).thread ? undefined : route.continue())),
   },
   { id: "composer/text", path: "/c/general", reach: async (page) => { await box(page).fill("Tomorrow:\n\n- the front rack\n- lunch at **one**"); } },
-  { id: "composer/too-long", path: "/c/general", reach: async (page) => { await box(page).fill("The rack is in. ".repeat(500) + "a"); await page.getByText("1 character too long").waitFor(); } },
+  {
+    id: "composer/too-long",
+    path: "/c/general",
+    // Pressed first, as a person does: then the box may grow, and it is no jump.
+    reach: async (page) => { await box(page).click(); await box(page).fill("The rack is in. ".repeat(500) + "a"); await page.getByText("1 character too long").waitFor(); },
+  },
   { id: "composer/at", path: "/c/general", reach: completes("@m") },
   { id: "composer/at-channel", path: "/c/general", reach: completes("@ch") },
   { id: "composer/hash", path: "/c/general", reach: completes("#w") },
@@ -427,14 +432,14 @@ export const screens: Screen[] = [
   {
     id: "composer/files",
     path: "/c/general",
-    // The browser says how far an upload is, and nothing can hold it half way but a slow line: the second one stays at its start.
+    // The browser says how far an upload is, and nothing can hold it half way but a slow line: the last one stays at its start.
     before: (page) => page.route("**/api/v1/files?*", (route) => {
       const { searchParams } = new URL(route.request().url()), name = searchParams.get("name");
       return name === "slow.pdf" ? undefined : name === "broken.zip" ? route.fulfill({ status: 500 }) : route.continue();
     }),
     reach: async (page) => {
       const file = (name: string, mimeType: string, size: number) => ({ name, mimeType, buffer: Buffer.alloc(size, "a") });
-      await page.locator("input[type=file]").first().setInputFiles([file("frame-plan-of-the-long-cargo-bike.txt", "text/plain", 48_000), file("slow.pdf", "application/pdf", 1_400_000), file("broken.zip", "application/zip", 230_000)]);
+      await page.locator("input[type=file]").first().setInputFiles([file("frame-plan-of-the-long-cargo-bike.txt", "text/plain", 48_000), file("broken.zip", "application/zip", 230_000), file("slow.pdf", "application/pdf", 1_400_000)]);
       await page.getByText("Upload failed.").waitFor();
     },
     allow: [/500/],

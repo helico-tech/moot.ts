@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { type Ref, useImperativeHandle, useState } from "react";
+import { type Ref, useImperativeHandle, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { call, words } from "@/api/client";
 import { type Message, putMessage, putReaction } from "@/api/messages";
@@ -13,7 +13,7 @@ import { toast } from "@/components/ui/toast";
 import { EmojiPicker } from "@/features/emoji/EmojiPicker";
 import { copy } from "@/lib/copy";
 import { moment, time } from "@/lib/format";
-import { articleOf, startEditing, stopEditing } from "./editing";
+import { articleOf, besides, startEditing, stopEditing, useEditing } from "./editing";
 import { addressOf, userOf, type Where } from "./where";
 
 const sorry = (error: unknown) => toast(words(error), { kind: "error" });
@@ -111,14 +111,14 @@ type PressedProps = { message: Message; where: Where; open: boolean; onClose: ()
 /** The same on a phone, for a message that was pressed for a while. */
 export function Pressed({ message, where, open, onClose, onDelete }: PressedProps) {
   const { name } = userOf(where, message.user_id), { canReact, canReply, canEdit, canDelete, ...actions } = useActions(message, where), react = useReact(where);
-  const [picking, setPicking] = useState(false);
+  const [picking, setPicking] = useState(false), editing = useEditing(message.id, where.thread);
   const then = (run: () => unknown) => () => { onClose(); void run(); };
   const row = (icon: "comment" | "copy" | "link" | "edit" | "trash", label: string, run: () => unknown) => (
     <Button key={label} variant="ghost" icon={icon} className={`w-full justify-start gap-3 font-normal max-sm:px-3 ${icon === "trash" ? "text-destructive" : ""}`} onClick={then(run)}>{label}</Button>
   );
   return (
     <>
-      <Sheet label={`${name}’s message`} open={open} onOpenChange={(opens) => { if (!opens) onClose(); }} className="px-1">
+      <Sheet label={`${name}’s message`} open={open} onOpenChange={(opens) => { if (!opens) onClose(); }} back={editing ? () => articleOf(message.id)?.querySelector("textarea") ?? null : undefined} className="px-1">
         <div className="px-3 pb-2">
           <p className="truncate font-semibold">{name}</p>
           <p className="text-xs text-muted-foreground">{moment(message.created_at)}{message.edited_at !== null && `, edited ${time(message.edited_at)}`}</p>
@@ -144,15 +144,17 @@ export function Pressed({ message, where, open, onClose, onDelete }: PressedProp
 
 /** Asks before a message goes, and shows which one. */
 export function DeleteMessage({ message, open, onClose }: { message: Message; open: boolean; onClose: () => void }) {
-  const qc = useQueryClient(), [sending, setSending] = useState(false), { id, text, files } = message;
+  const qc = useQueryClient(), [sending, setSending] = useState(false), { id, text, files } = message, next = useRef<HTMLElement>(null);
   const remove = async () => {
     setSending(true);
+    next.current = besides(message); // now: its event can take it away before the answer is here
     try {
       await call("message.delete", { message_id: id });
       stopEditing();
       onClose();
       putMessage(qc, { ...message, text: "", deleted_at: Date.now(), files: [], reactions: [], mentions: [], notifies: [] });
     } catch (error) {
+      next.current = null;
       sorry(error);
     }
     setSending(false);
@@ -164,7 +166,7 @@ export function DeleteMessage({ message, open, onClose }: { message: Message; op
       text="It goes away for everyone."
       open={open}
       onOpenChange={onClose}
-      back={() => articleOf(id) ?? document.querySelector("aside, main")}
+      back={() => next.current ?? articleOf(id) ?? document.querySelector("aside, main")}
       buttons={<><DialogClose /><Button variant="danger" loading={sending} onClick={() => void remove()}>Delete</Button></>}
     >
       <blockquote dir="auto" className="line-clamp-3 border-l-3 border-input pl-3 wrap-anywhere whitespace-pre-line text-muted-foreground">

@@ -2,9 +2,10 @@ import { useQueryClient } from "@tanstack/react-query";
 import { type MouseEvent, useState } from "react";
 import { useNavigate } from "react-router";
 import { call, words } from "@/api/client";
-import { BOOT, type Boot, putChannel } from "@/api/events";
+import { BOOT, type Boot, putChannel, putPlace } from "@/api/events";
 import { forgetMessages } from "@/api/messages";
 import { isAdmin } from "@/app/boot";
+import { useAddPeople } from "@/app/dialogs";
 import { useLeave } from "@/app/Page";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose } from "@/components/ui/dialog";
@@ -12,7 +13,6 @@ import { IconButton } from "@/components/ui/icon-button";
 import { Menu, MenuItem, MenuLine, MenuTitle } from "@/components/ui/menu";
 import { toast } from "@/components/ui/toast";
 import { bringBack, type Channel, join, people } from "@/features/conversation/channels";
-import { useAddPeople } from "@/features/people/AddPeople";
 import { copy } from "@/lib/copy";
 import { titleOf } from "@/lib/people";
 import { usePhone } from "@/lib/phone";
@@ -45,7 +45,12 @@ export function ChannelMenu({ channel, boot, onEdit, onInvite }: Props) {
     }
     const left = { ...channel, member_count: channel.member_count - 1, me: null };
     putChannel(qc, left);
-    toast(`You left #${name}.`, { action: { label: "Undo", run: () => void join(qc, left) } });
+    const undo = async () => {
+      if (!(await join(qc, left)) || !me?.notify) return;
+      // Who comes in starts with the level of everywhere, and this one had its own.
+      try { putPlace(qc, await call("channel.set_notify", { channel: id, notify: me.notify })); } catch (error) { sorry(error); }
+    };
+    toast(`You left #${name}.`, { action: { label: "Undo", run: () => void undo() } });
     return true;
   };
   const archive = async () => {

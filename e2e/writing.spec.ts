@@ -97,15 +97,19 @@ test("a message that was not sent is back after a reload, and goes or is thrown 
   await page.unroute(SEND);
   await page.reload();
   await expect(page.getByText("Not sent.")).toHaveCount(2);
-  await said(page, "first").getByRole("button", { name: "Delete" }).click();
+  for (const [text, name] of [["first", "Delete"], ["second", "Try again"]] as const) {
+    await said(page, text).getByRole("button", { name }).focus();
+    await page.keyboard.press("Enter");
+    await expect(said(page, text).getByText("Not sent.")).toHaveCount(0);
+    await expect(box(page)).toBeFocused();
+  }
   await expect(said(page, "first")).toHaveCount(0);
-  await said(page, "second").getByRole("button", { name: "Try again" }).click();
-  await expect(page.getByText("Not sent.")).toHaveCount(0);
   await page.reload();
   await expect(texts(page)).toHaveText(["second"]);
 });
 
-test("a draft stays with its conversation, and with the person who wrote it", async ({ server, page, context }) => {
+test("a draft stays with its conversation, and with the person who wrote it", async ({ server, page, context, expectErrors }) => {
+  expectErrors(/401/); // what the open page still says after its session has ended
   const mia = await server.setup();
   await server.join("ben", "Ben Okafor");
   const plans = await mia.api("channel.create", { name: "plans" });
@@ -131,7 +135,8 @@ test("a draft stays with its conversation, and with the person who wrote it", as
   await expect(box(page, "Message #plans")).toHaveValue("");
 });
 
-test("the same person finds the draft again after signing in", async ({ server, page, context }) => {
+test("the same person finds the draft again after signing in", async ({ server, page, context, expectErrors }) => {
+  expectErrors(/401/);
   await server.setup();
   await signIn(context, server, OWNER);
   await page.goto("/c/1");
@@ -141,6 +146,9 @@ test("the same person finds the draft again after signing in", async ({ server, 
   await signIn(context, server, OWNER);
   await page.goto("/c/1");
   await expect(box(page)).toHaveValue("I will be back");
+  await expect(box(page)).toBeFocused();
+  await page.keyboard.type("!");
+  await expect(box(page)).toHaveValue("I will be back!"); // one writes on
 });
 
 test("E2-03 @be, Enter: Ben is in the text, and hears of it", async ({ server }) => {
@@ -213,14 +221,42 @@ test("Up in an empty box edits what one wrote last", async ({ server }) => {
   const mia = await server.setup(), page = await mia.open("/c/1");
   await box(page).fill("teh wheel");
   await box(page).press("Enter");
-  await expect(texts(page)).toHaveText(["teh wheel"]);
+  await expect(list(page).locator('[data-message]:not([data-message^="-"])', { hasText: "teh wheel" })).toBeVisible(); // the server has it: on its way it has no id yet
   await box(page).press("ArrowUp");
   const edit = page.getByRole("group", { name: "Edit message" }).getByRole("textbox");
   await expect(edit).toBeFocused();
+  await page.keyboard.type(" and more");
+  await expect(edit).toHaveValue("teh wheel and more"); // one writes on
   await edit.fill("the wheel");
   await edit.press("Enter");
   await expect(said(page, "the wheel (edited)")).toBeVisible();
   await expect(box(page)).toBeFocused();
+});
+
+test("a message that ends with a name can be edited at once: no list opens over it", async ({ server }) => {
+  const mia = await server.setup();
+  await server.join("ben", "Ben Okafor");
+  await mia.api("message.send", { channel: 1, text: "thanks @ben" });
+  const page = await mia.open("/c/1"), edit = page.getByRole("group", { name: "Edit message" });
+  await expect(said(page, "thanks @ben")).toBeVisible();
+  await box(page).press("ArrowUp");
+  await expect(edit.getByRole("textbox")).toBeFocused();
+  await page.waitForTimeout(100); // the caret is told of a moment later
+  await expect(page.getByRole("listbox")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(edit).toHaveCount(0);
+});
+
+test("a long name of a channel leaves the empty box one line high @webkit", async ({ server }) => {
+  const mia = await server.setup(), name = "customer-support-and-warranty-claims-europe-2026", { id } = await mia.api("channel.create", { name });
+  for (const [size, height] of [["desktop", 24], ["phone", 44]] as const) {
+    const page = await mia.open(`/c/${id}`, { size });
+    if (size === "desktop") await page.setViewportSize({ width: 1100, height: 800 });
+    if (size === "desktop") await page.getByRole("button", { name: "1 person" }).click();
+    expect((await box(page, `Message #${name}`).boundingBox())!.height, size).toBe(height);
+    await box(page, `Message #${name}`).fill("a\nb");
+    expect((await box(page, `Message #${name}`).boundingBox())!.height, size).toBeGreaterThan(height + 15);
+  }
 });
 
 test("E2-05 who is typing shows, goes away by itself, and at once with the message", async ({ server }) => {
@@ -277,6 +313,18 @@ test("E3-01 files come in by the button, a paste and a drop, and go with the tex
   await expect(said(other, "two files")).toBeVisible();
   const [message] = (await ben.api("message.list", { channel: 1 })).items;
   expect(message!.files.map(({ name, size }) => [name, size])).toEqual([["picked.txt", 2000], ["dropped.txt", 17]]);
+});
+
+test("files stay in the order in which they were added, also when the first one takes long", async ({ server }) => {
+  const mia = await server.setup(), page = await mia.open("/c/1");
+  await page.route("**/api/v1/files?name=one.txt", async (route) => { await new Promise((go) => setTimeout(go, 400)); await route.continue(); });
+  await page.locator("input[type=file]").setInputFiles([textFile("one.txt"), textFile("two.txt"), textFile("three.txt")]);
+  await box(page).fill("three files");
+  await box(page).press("Enter");
+  await expect(files(page)).toHaveCount(0);
+  await expect(said(page, "three files")).toBeVisible();
+  const [message] = (await mia.api("message.list", { channel: 1 })).items;
+  expect(message!.files.map(({ name }) => name)).toEqual(["one.txt", "two.txt", "three.txt"]);
 });
 
 test("a picture is measured, and goes without a text", async ({ server }) => {

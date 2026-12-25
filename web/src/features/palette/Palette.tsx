@@ -1,8 +1,10 @@
 import { Dialog as Base } from "@base-ui/react/dialog";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { use, useEffect, useEffectEvent, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import type { Boot } from "@/api/events";
+import { KEYS } from "@/app/keys";
+import type { From } from "@/app/lateDialog";
 import { setTheme, type Theme, useTheme } from "@/app/theme";
 import { type Command, type CommandGroup, CommandInput, CommandList } from "@/components/ui/command-list";
 import type { IconName } from "@/components/ui/icon";
@@ -12,21 +14,17 @@ import { type Channel, channelIcon, channelList } from "@/features/conversation/
 import { openDm } from "@/features/people/openDm";
 import { conversations, isNew } from "@/features/sidebar/rows";
 import { useFinder } from "@/lib/find";
+import { pressed } from "@/lib/keys";
 import { choices, nameOf, othersIn } from "@/lib/people";
 import { cn } from "@/lib/utils";
 import { fit } from "./best";
-import type { Commands } from "./context";
+import { type Commands, CommandsContext } from "./context";
 
 /** `leaves`: something else has the focus after it, a page or a dialog. */
 type Action = Command & { run: () => void; leaves?: boolean };
 
 type Props = {
   boot: Boot;
-  open: boolean;
-  onClose: () => void;
-  /** What had the focus before it opened. A dialog that it opens goes back there too. */
-  opener: Element | null;
-  commands: Commands;
   /** The conversations that were open in this window, the last one first. */
   recent: number[];
   signOut: () => void;
@@ -35,12 +33,30 @@ type Props = {
 const RECENT = 8;
 const THEMES: { theme: Theme; icon: IconName }[] = [{ theme: "light", icon: "sun" }, { theme: "dark", icon: "moon" }, { theme: "system", icon: "screen" }];
 
-/** Mod+K: a conversation or an action, found by typing. On a phone a page. */
-export function Palette(props: Props) {
-  const { open, onClose, opener } = props, popup = useRef<HTMLDivElement>(null), left = useRef(false);
-  const run = ({ run, leaves = false }: Action) => { left.current = leaves; onClose(); run(); };
-  return (
-    <Base.Root open={open} onOpenChange={(opens) => { if (!opens) { left.current = false; onClose(); } }}>
+/** Mod+K: a conversation or an action, found by typing. On a phone a page. `dialog` stands beside what opens it, and `ask` opens it. */
+export function usePalette(props: Props) {
+  const [open, setOpen] = useState(false), popup = useRef<HTMLDivElement>(null), left = useRef(false);
+  // What had the focus before it opened. A dialog that it opens goes back there too.
+  const [opener, setOpener] = useState<Element | null>(null), [round, setRound] = useState(0);
+  const ask = ({ currentTarget }: From) => {
+    if (!popup.current?.contains(currentTarget)) setOpener(currentTarget); // it can still be on its way out
+    setRound((n) => n + 1);
+    setOpen(true);
+  };
+  const run = ({ run, leaves = false }: Action) => { left.current = leaves; setOpen(false); run(); };
+  const again = useEffectEvent((event: KeyboardEvent) => {
+    if (event.defaultPrevented || !pressed(event, KEYS.palette)) return;
+    event.preventDefault();
+    setOpen(false);
+  });
+  useEffect(() => {
+    if (!open) return;
+    const press = (event: KeyboardEvent) => again(event);
+    window.addEventListener("keydown", press);
+    return () => window.removeEventListener("keydown", press);
+  }, [open]);
+  const dialog = (
+    <Base.Root open={open} onOpenChange={(opens) => { if (!opens) { left.current = false; setOpen(false); } }}>
       <Base.Portal>
         <Base.Backdrop className={cn(scrim, "z-50 max-sm:hidden")} />
         <Base.Popup
@@ -52,17 +68,18 @@ export function Palette(props: Props) {
           className="fixed inset-x-0 top-[12vh] z-50 mx-auto flex max-h-[76vh] w-140 flex-col rounded-xl border bg-popover p-2 text-sm shadow-lg outline-none transition-[opacity,translate] duration-(--base) data-ending-style:opacity-0 data-ending-style:duration-(--fast) data-starting-style:-translate-y-1 data-starting-style:opacity-0 max-sm:inset-0 max-sm:max-h-none max-sm:w-auto max-sm:rounded-none max-sm:border-0 max-sm:bg-background max-sm:pt-[max(8px,env(safe-area-inset-top))] max-sm:pb-[env(safe-area-inset-bottom)] max-sm:shadow-none"
         >
           <Base.Title className="sr-only">Jump to or search</Base.Title>
-          <Inside {...props} onRun={run} />
+          <Inside key={round} {...props} opener={opener} onRun={run} />
         </Base.Popup>
       </Base.Portal>
     </Base.Root>
   );
+  return { ask, dialog };
 }
 
-/** Only there while the palette is, so each time it starts empty. */
-function Inside({ boot, opener, commands, recent, signOut, onRun }: Props & { onRun: (action: Action) => void }) {
+/** Another one each time it opens, so it starts empty. */
+function Inside({ boot, opener, recent, signOut, onRun }: Props & { opener: Element | null; onRun: (action: Action) => void }) {
   const [text, setText] = useState(""), wanted = text.trim(), { pathname } = useLocation(), navigate = useNavigate(), qc = useQueryClient();
-  const theme = useTheme(), finder = useFinder(), { data: all = [] } = useQuery(channelList);
+  const theme = useTheme(), finder = useFinder(), commands = use(CommandsContext), { data: all = [] } = useQuery(channelList);
   const from = { currentTarget: opener ?? document.body };
 
   // The page that is open already keeps the focus where it was.

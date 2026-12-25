@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { type MouseEvent, useRef, useState } from "react";
 import { call, words } from "@/api/client";
 import { type Boot, MEMBERS } from "@/api/events";
+import { useInvite } from "@/app/dialogs";
 import { Button } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/combobox";
 import { Dialog, DialogClose } from "@/components/ui/dialog";
@@ -9,7 +10,6 @@ import { Field } from "@/components/ui/field";
 import { FormNotice } from "@/components/ui/form-notice";
 import { Loading, Skeleton } from "@/components/ui/skeleton";
 import type { Channel } from "@/features/conversation/channels";
-import { useInvite } from "@/features/invites/InvitePeople";
 import { choices } from "@/lib/people";
 import { useMembers } from "./members";
 import { nobody } from "./NewMessage";
@@ -19,7 +19,7 @@ const arrive = (field: HTMLElement | null) => field?.querySelector("input")?.foc
 
 /** The dialog that puts people in a channel: `dialog` stands beside what opens it, and `ask` opens it. */
 export function useAddPeople(channel: Channel, { users }: Boot) {
-  const { id, name, kind } = channel, qc = useQueryClient(), { invite, dialog: inviteDialog } = useInvite();
+  const { id, name, kind } = channel, qc = useQueryClient(), { ask: invite, dialog: inviteDialog } = useInvite();
   const [open, setOpen] = useState(false), [picked, setPicked] = useState<number[]>([]);
   const [wrong, setWrong] = useState<string>(), [failure, setFailure] = useState<string>(), [sending, setSending] = useState(false);
   const { data, error, refetch } = useMembers(id, open), opener = useRef<Element>(null);

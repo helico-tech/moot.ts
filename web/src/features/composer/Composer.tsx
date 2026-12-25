@@ -51,7 +51,7 @@ export function Composer({ channel, boot, thread }: Props) {
   const nothing = !ready && files.length === 0;
 
   // Whoever comes here writes. On a touch screen that would bring the keyboard over half of what there is to read.
-  useEffect(() => { if (!matchMedia("(pointer: coarse)").matches) box.current?.focus(); }, []);
+  useEffect(() => { if (!matchMedia("(pointer: coarse)").matches) box.current?.focus(true); }, []);
 
   // A moment after the last letter, and at once when the page goes.
   const save = useEffectEvent(() => keepDraft(text, id, thread));

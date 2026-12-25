@@ -60,10 +60,11 @@ function walk(node: Nodes) {
   }) as typeof parent.children;
 }
 
-/** A remark plugin: makes nodes of mentions, channels, emoji and single line breaks. With `after`, one more behind the last word. */
+/** A remark plugin: makes nodes of mentions, channels, emoji and single line breaks, and a paragraph of a block of HTML, which is text here. With `after`, one more behind the last word. */
 export function remarkTokens({ after = false }: { after?: boolean } = {}) {
   return (tree: Root) => {
     walk(tree);
+    tree.children = tree.children.map((child) => (child.type === "html" ? { type: "paragraph", children: [child] } : child));
     if (!after) return;
     const last = tree.children.at(-1), end = token("after", "", "");
     if (last?.type === "paragraph") last.children.push(end);

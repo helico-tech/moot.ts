@@ -7,6 +7,11 @@ This is **moot written for [Bun](https://bun.sh)**, compiled ahead of time to on
 events, tables, addresses and commands. The web app here started as a copy of moot's own, and the design pages are moot's too. The
 server, the command line and the build are new. [What is different, and why](docs/bun.md).
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/moot-dark.png">
+  <img alt="A channel with a thread open beside it" src="docs/moot-light.png">
+</picture>
+
 ## What it does
 
 - Channels, private channels, direct messages and threads.
@@ -33,6 +38,7 @@ Open http://127.0.0.1:8484 and sign in as `mia`, with the password `demo-team`.
 
 `dist/moot` is the whole product. It needs neither Bun nor this folder, so copy it to where you want it. The
 [releases](https://github.com/helico-tech/moot.ts/releases) have it ready made, for Linux and for a Mac with Apple silicon.
+It is not signed by Apple. When you fetched it with a browser on a Mac, run `xattr -d com.apple.quarantine moot` once.
 
 ## Run it for your team
 
@@ -69,7 +75,7 @@ moot find rack --json
 moot watch --mentions                       # one JSON line for each message that is for you
 ```
 
-- `moot help` says the rest. Every command takes `--json`.
+- `moot help` says the rest. Every command that asks a server takes `--json`.
 - HTTP: `POST /api/v1/message.send` with a token from Settings, Access tokens. All of it is in [openapi.json](docs/openapi.json).
 - MCP: `https://chat.example.com/mcp`, with the same token.
 - [Webhooks](docs/design/contract.md#8-webhooks), in and out.

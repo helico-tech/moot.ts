@@ -10,7 +10,8 @@ async function main(words: string[]): Promise<number> {
   }
   // `moot help serve` is `moot serve --help`.
   const helped = name === "help" && after[0] !== undefined && Object.hasOwn(HERE, after[0]);
-  const here = helped ? after[0] : name, args = helped ? ["--help"] : after;
+  // A flag before one of these counts as one after it: `--data=x backup y` must not copy another folder.
+  const here = helped ? after[0] : name, args = helped ? ["--help"] : [...before, ...after];
   // Late, so that a command does not wait for the server to load.
   switch (here) {
     // A server that was told to stop does not wait for a webhook that hangs.

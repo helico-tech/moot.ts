@@ -1,4 +1,4 @@
-import { type CSSProperties, type ReactNode, useState } from "react";
+import { type CSSProperties, type ReactNode, useRef, useState } from "react";
 import { call, type Schema, words } from "@/api/client";
 import type { Message } from "@/api/messages";
 import { Button } from "@/components/ui/button";
@@ -8,6 +8,7 @@ import { IconButton } from "@/components/ui/icon-button";
 import { Menu, MenuItem, MenuLine } from "@/components/ui/menu";
 import { toast } from "@/components/ui/toast";
 import { ON_DARK, Viewer, ViewerDownload } from "@/components/ui/viewer";
+import { articleOf, besides } from "@/features/conversation/editing";
 import { userOf, type Where } from "@/features/conversation/where";
 import { moment, size } from "@/lib/format";
 import { usePhone } from "@/lib/phone";
@@ -15,7 +16,7 @@ import { cn } from "@/lib/utils";
 import { room } from "./room";
 
 type Of = Schema<"File">;
-type Props = { message: Message; where: Where; tab: 0 | -1; /** There is a text above them. */ spaced: boolean };
+type Props = { message: Message; where: Where; tab: 0 | -1; /** There is a text or a name above them. */ spaced: boolean };
 
 /** What the server shows in place (contract, section 7). Everything else is only ever a download. */
 const PICTURE = /^image\/(png|jpeg|gif|webp|avif)$/, VIDEO = /^video\/(mp4|quicktime|webm)$/, SOUND = /^audio\/(mp4|mpeg|ogg|wav)$/;
@@ -26,7 +27,7 @@ export function FileViews({ message, where, tab, spaced }: Props) {
   const phone = usePhone(), [broken, setBroken] = useState<number[]>([]), [at, setAt] = useState<number>();
   const { files, user_id, created_at } = message, pictures = files.filter(({ id, type }) => PICTURE.test(type) && !broken.includes(id)), many = pictures.length > 1;
   const fail = (id: number) => setBroken((all) => (all.includes(id) ? all : [...all, id])), open = at === undefined ? undefined : pictures[at];
-  const more = (file: Of) => message.id > 0 && <FileMenu file={file} where={where} tab={tab} />;
+  const more = (file: Of) => message.id > 0 && <FileMenu message={message} file={file} where={where} tab={tab} />;
   const rest = files.filter((file) => !pictures.includes(file));
   return (
     <div data-slot="message-files" className={cn("grid grid-cols-1 justify-items-start gap-2", spaced && "mt-2")}>
@@ -61,7 +62,7 @@ export function FileViews({ message, where, tab, spaced }: Props) {
         open={open !== undefined}
         onClose={() => setAt(undefined)}
         onStep={many ? (step) => setAt((now) => ((now ?? 0) + step + pictures.length) % pictures.length) : undefined}
-        actions={open && <><ViewerDownload href={open.url} name={open.name} />{message.id > 0 && phone && <FileMenu file={open} where={where} tab={0} className={ON_DARK} />}</>}
+        actions={open && <><ViewerDownload href={open.url} name={open.name} />{message.id > 0 && phone && <FileMenu message={message} file={open} where={where} tab={0} className={ON_DARK} />}</>}
       >
         {open && <img key={open.id} src={open.url} alt={open.name} width={open.width ?? undefined} height={open.height ?? undefined} className="h-auto max-h-full w-auto max-w-full object-contain" />}
       </Viewer>
@@ -130,14 +131,16 @@ function Card({ file, bad, tab, children }: { file: Of; bad: boolean; tab: 0 | -
   );
 }
 
-function FileMenu({ file, where, tab, className }: { file: Of; where: Where; tab: 0 | -1; className?: string }) {
-  const { id, name, url } = file, [asks, setAsks] = useState(false), [sending, setSending] = useState(false);
+function FileMenu({ message, file, where, tab, className }: { message: Message; file: Of; where: Where; tab: 0 | -1; className?: string }) {
+  const { id, name, url } = file, [asks, setAsks] = useState(false), [sending, setSending] = useState(false), next = useRef<HTMLElement>(null);
   const remove = async () => {
     setSending(true);
+    next.current = message.text === "" && message.files.length === 1 ? besides(message) : articleOf(message.id); // without a text it goes with its last file
     try {
       await call("file.delete", { file_id: id });
       setAsks(false);
     } catch (error) {
+      next.current = null;
       toast(words(error), { kind: "error" });
     }
     setSending(false);
@@ -155,6 +158,7 @@ function FileMenu({ file, where, tab, className }: { file: Of; where: Where; tab
         text="It goes away for everyone."
         open={asks}
         onOpenChange={setAsks}
+        back={() => next.current}
         buttons={<><DialogClose /><Button variant="danger" loading={sending} onClick={() => void remove()}>Delete</Button></>}
       />
     </>

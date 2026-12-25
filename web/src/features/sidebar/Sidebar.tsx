@@ -127,7 +127,8 @@ export function Sidebar({ start: { boot, failed, signOut }, openId }: { start: S
         </Menu>
         {phone && yours}
       </div>
-      {boot && <div className="shrink-0 px-2"><Search /></div>}
+      {/* Its place is there from the start, or the rows would jump when it comes. */}
+      <div className="h-8 shrink-0 px-2 max-sm:h-11">{boot ? <Search /> : !failed && <Skeleton shape="block" className="h-full" />}</div>
       <div {...stop} className="min-h-0 flex-1 overflow-y-auto pb-[max(8px,env(safe-area-inset-bottom))]">
         {boot ? <Conversations boot={boot} openId={openId} /> : !failed && (
           <Loading className="mt-2 px-4">
@@ -181,7 +182,7 @@ function Conversations({ boot, openId }: { boot: Boot; openId: number | undefine
           {more > 0 && <li><NavItem icon="chevron-down" name={`Show ${more} more`} onClick={showAll} /></li>}
         </ul>
       </div>
-      <div className="mt-2 px-2"><NavItem icon="plus" name="Invite people" onClick={invite} /></div>
+      <ul className="mt-2 px-2"><li><NavItem icon="plus" name="Invite people" onClick={invite} /></li></ul>
     </>
   );
 }

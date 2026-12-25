@@ -18,7 +18,7 @@ const whoIsHere = (signal: AbortSignal) => call("client.boot", {}, signal).then(
 const isOver = (error: unknown) => error instanceof ApiError && (error.code === "gone" || error.code === "not_found");
 
 /** `/invite#<token>`: whoever was sent the link makes an account, and is in. */
-export function Invite() {
+export default function Invite() {
   const navigate = useNavigate(), token = useToken("/invite"), server = useServer();
   const here = useQuery({ queryKey: ["who is here"], queryFn: ({ signal }) => whoIsHere(signal), gcTime: 0 });
   const { data: invite, error, isFetching, refetch } = useQuery({

@@ -65,4 +65,4 @@ compiles the hot parts while they run. `--minify` keeps the code small, and `imp
 ## Moving between the two
 
 The tables follow the same page of the contract, but each program has its own migrations. Nobody has tried to open the data folder of one
-with the other yet, so do not count on it.
+with the other yet, so do not count on it. Stop the one before you start the other: on Linux neither sees the other's lock.

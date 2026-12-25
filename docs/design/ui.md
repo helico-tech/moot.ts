@@ -478,7 +478,7 @@ Priya is typing…                                  Shift+Enter for a new line
 | Not found or not allowed | main area: "There's nothing here for you", one text for both |
 | Removed from it while open | goes to `/` with a toast |
 
-Leaving a public channel happens at once (`channel.leave`) with a toast and "Undo" (`channel.join`); leaving a private one asks first.
+Leaving a public channel happens at once (`channel.leave`) with a toast and "Undo" (`channel.join`, and `channel.set_notify` when it had a level of its own); leaving a private one asks first.
 Archiving asks first (`channel.archive`), with a `primary` button: nothing is lost. Who leaves goes to `/`: the conversation that was open last, and on a phone the list.
 Until M2-02 a private channel has no "Leave channel", because the question that it needs comes with its people.
 
@@ -495,12 +495,12 @@ focused, with no ring (section 4, Focus).
 | `#` | at the start or after a space: channels you are in and public ones; inserts `#name ` |
 | `:` | after two letters: emoji by short name; inserts the character. `:tada:` typed in full becomes the character |
 | Completion list | above the box, up to 8 rows, box width up to 400 px. Up, Down, Enter or Tab, Esc. Closes when nothing matches. Phone: the full width of the screen |
-| Files | button, paste, or drop anywhere on the conversation (a `--accent` dashed frame, "Drop files to add them to #general"). Up to 10. Each uploads at once (`POST /api/v1/files`) and shows as a 56 px tile: small picture or type icon, name, size, ✕, a progress line. Failed: `--danger` text and "Try again". Too big: never uploaded, says the limit |
+| Files | button, paste, or drop anywhere on the conversation (a `--accent` dashed frame, "Drop files to add them to #general"). Up to 10. They upload one after the other (`POST /api/v1/files`), so that they keep their order. Each shows as a 56 px tile: small picture or type icon, name, size, ✕, a progress line. Failed: `--danger` text and "Try again". Too big: never uploaded, says the limit |
 | Send during an upload | remembered: the button spins, the box is read-only, and the message goes when the last file is in. Esc takes it back |
 | Too long | from 500 characters before the limit a counter appears on the line below; past it the counter is `--danger` and send is disabled |
-| Draft | kept per conversation and thread, saved 300 ms after typing, restored with its text (not its files) |
+| Draft | kept per conversation and thread, saved 300 ms after typing, restored with its text (not its files), with the caret after it |
 | Not sent | see "Sending" in section 6 |
-| Edit | the message's text becomes this box in place, with "Cancel" and "Save" (`sm`); Enter saves (`message.edit`), Esc cancels. No files. Emptying the text and saving asks to delete |
+| Edit | the message's text becomes this box in place, with the caret after it, "Cancel" and "Save" (`sm`); Enter saves (`message.edit`), Esc cancels. No files. Emptying the text and saving asks to delete |
 | Phone | one row, a 22 px radius: attach, text, emoji, send. No `@` button, no line below |
 
 ### 5.5 Message actions
@@ -689,7 +689,7 @@ two become one: `Today · New`.
 | Part | Look |
 |---|---|
 | Paragraphs, lists, quotes | 4 px apart |
-| List | bulleted: indent 20 px; numbered: 24 px |
+| List | bulleted: indent 20 px; numbered: 24 px, and wider when its last number has more than two digits |
 | Quote | a 3 px `--border-strong` line at the left, 12 px padding, `--text-dim` |
 | Inline code | size `code` on `--code`, 1 px `--border`, radius 4, padding 1 and 4 px |
 | Code block | size `code` on `--code`, 1 px `--border`, radius 8, padding 8 and 12 px, scrolls sideways, Copy on hover |
@@ -748,7 +748,7 @@ Order never changes afterwards. "Try again" sends the same nonce, so a message c
 | Up (empty box) | edit your last message |
 | On a message: Up, Down · E · R · T · Delete | move · edit · react · reply in thread · delete (asks) |
 
-**Focus.** Tab order: "Skip to the conversation" link (visible on focus), sidebar, header, messages, composer, pane. The sidebar list, the message list, menus and grids are one stop each; arrows move inside. Opening a conversation or a thread focuses its composer (not on touch screens). Closing a pane focuses the message it came from, or the button that opened it. When the window crosses to another layout and what had the focus is gone, the page gets it. Every page has one first-level heading, or the title of its empty state is it; without a title of its own its `main` has the workspace's name. A toast is no heading. A page that does not start in a field takes the focus as a whole, without a ring: it would be lost with what was pressed. The message with focus shows its toolbar and a ring drawn 2 px inside the row. While a dialog is open the page behind it is inert, all but the toasts; a press beside a confirmation leaves the focus where it was. **Toasts** are not in the Tab order of the page. F6 gives the focus to the button of the newest one, or to the toast itself, with a ring around it, when it has no button; Tab goes on to the older ones. While the focus is there no toast goes away by itself. Esc closes the toast, and nothing behind it.
+**Focus.** Tab order: "Skip to the conversation" link (visible on focus), sidebar, header, messages, composer, pane. The sidebar list, the message list, menus and grids are one stop each; arrows move inside. Opening a conversation or a thread focuses its composer (not on touch screens). Closing a pane focuses the message it came from, or the button that opened it; when that message is gone, the composer. After a delete the next message has the focus, or the one before it, or the composer. Where this says composer, a touch screen gives it to the page. When the window crosses to another layout and what had the focus is gone, the page gets it. Every page has one first-level heading, or the title of its empty state is it; without a title of its own its `main` has the workspace's name. A toast is no heading. A page that does not start in a field takes the focus as a whole, without a ring: it would be lost with what was pressed. The message with focus shows its toolbar and a ring drawn 2 px inside the row. While a dialog is open the page behind it is inert, all but the toasts; a press beside a confirmation leaves the focus where it was. **Toasts** are not in the Tab order of the page. F6 gives the focus to the button of the newest one, or to the toast itself, with a ring around it, when it has no button; Tab goes on to the older ones. While the focus is there no toast goes away by itself. Esc closes the toast, and nothing behind it.
 
 **Names and roles.**
 

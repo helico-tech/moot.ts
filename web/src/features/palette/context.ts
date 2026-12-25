@@ -1,7 +1,5 @@
-import { createContext, type MouseEvent } from "react";
-
-/** What was pressed, to give the focus back to. */
-export type From = Pick<MouseEvent, "currentTarget">;
+import { createContext } from "react";
+import type { From } from "@/app/lateDialog";
 
 /** What can be opened from anywhere in the app. */
 export type Commands = Record<"palette" | "newMessage" | "newChannel" | "invite" | "shortcuts", (from: From) => void>;

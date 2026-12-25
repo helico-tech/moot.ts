@@ -1,22 +1,25 @@
 import { BrowserRouter, Outlet, Route, Routes } from "react-router";
-import { Invite } from "@/features/auth/Invite";
-import { Login } from "@/features/auth/Login";
-import { Reset } from "@/features/auth/Reset";
-import { Setup } from "@/features/auth/Setup";
-import { Channels } from "@/features/channels/Channels";
+import { ChannelsSkeleton, NewChannel } from "@/features/channels/ChannelsFrame";
 import { Conversation } from "@/features/conversation/Conversation";
 import { People } from "@/features/people/People";
 import { Profile } from "@/features/people/Profile";
-import { Search } from "@/features/search/Search";
+import { SearchSkeleton } from "@/features/search/SearchSkeleton";
 import { settingsRoutes } from "@/features/settings/routes";
 import { useBoot } from "./boot";
 import { ThreadPane } from "@/features/thread/ThreadPane";
 import { Home } from "./Home";
 import { NotFound } from "./NotFound";
+import { HOME, Page } from "./Page";
 import { late, Pane } from "./Pane";
 import { useWorker } from "./push";
 import { Booted, Shell } from "./Shell";
 
+const Invite = late(() => import("@/features/auth/Invite"));
+const Login = late(() => import("@/features/auth/Login"));
+const Reset = late(() => import("@/features/auth/Reset"));
+const Setup = late(() => import("@/features/auth/Setup"));
+const Channels = late(() => import("@/features/channels/Channels"));
+const Search = late(() => import("@/features/search/Search"));
 const Controls = late(() => import("@/features/kit/Controls"));
 const Dialogs = late(() => import("@/features/kit/Dialogs"));
 const Foundations = late(() => import("@/features/kit/Foundations"));
@@ -55,8 +58,8 @@ export function Pages() {
                   <Route path="u/:user" element={<Profile />} />
                   <Route path="t/:message" element={<ThreadPane />} />
                 </Route>
-                <Route path="/channels" element={<Channels />} />
-                <Route path="/search" element={<Search />} />
+                <Route path="/channels" element={<Page title="Channels" back={HOME} action={<NewChannel />} loading={<ChannelsSkeleton />}><Channels /></Page>} />
+                <Route path="/search" element={<Page title="Search" back={HOME} fill loading={<SearchSkeleton />}><Search /></Page>} />
                 {settingsRoutes}
               </Route>
             </Route>

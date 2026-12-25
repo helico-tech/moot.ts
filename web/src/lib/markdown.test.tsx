@@ -29,6 +29,10 @@ test.each([
   ["> said", "<blockquote><p>said</p></blockquote>"],
   ["- a\n- b", "<ul><li>a</li><li>b</li></ul>"],
   ["3. a", '<ol start="3"><li>a</li></ol>'],
+  ["1. a\n2. b", "<ol><li>a</li><li>b</li></ol>"],
+  ["98. a\n99. b", '<ol start="98"><li>a</li><li>b</li></ol>'],
+  ["1986. a\n1987. b", '<ol start="1986" style="padding-inline-start:calc(28px + 2ch)"><li>a</li><li>b</li></ol>'],
+  ["<div> and *more*", "<p>&lt;div&gt; and *more*</p>"],
   ["`x < y`", "<p><code>x &lt; y</code></p>"],
   ["- [x] done", '<ul><li><span role="img" aria-label="Done">☑</span> done</li></ul>'],
   ["| a |\n|---|\n| b |", "<div><table><thead><tr><th>a</th></tr></thead><tbody><tr><td>b</td></tr></tbody></table></div>"],
@@ -53,6 +57,7 @@ test("a name is a chip when the server says who it is, and nowhere in code", () 
 
 test("what stands after the text is behind its last word, or below what is no paragraph", () => {
   expect(md("one", { after: <i>(edited)</i> })).toBe("<p>one<i>(edited)</i></p>");
+  expect(md("<hr>", { after: <i>(edited)</i> })).toBe("<p>&lt;hr&gt;<i>(edited)</i></p>");
   expect(md("- one", { after: <i>(edited)</i> })).toBe("<ul><li>one</li></ul><p><i>(edited)</i></p>");
 });
 

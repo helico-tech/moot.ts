@@ -1,8 +1,8 @@
 import { useRef, useState } from "react";
 import { SHORTCUTS } from "@/app/keys";
+import type { From } from "@/app/lateDialog";
 import { Dialog } from "@/components/ui/dialog";
 import { Kbd } from "@/components/ui/kbd";
-import type { From } from "./context";
 
 /** The dialog with every shortcut: `dialog` stands beside what opens it, and `ask` opens it. */
 export function useShortcuts() {

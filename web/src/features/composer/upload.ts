@@ -50,15 +50,15 @@ export type Upload = {
 
 let last = 0;
 
-/** The files that go with the message that is being written. Each is on its way as soon as it is here. */
+/** The files that go with the message that is being written. They go one after the other: a message has its files in the order in which they came in. */
 export function useUploads() {
   const [files, setFiles] = useState<Upload[]>([]), running = useRef(new Map<number, AbortController>()), pictures = useRef(new Set<string>());
+  const before = useRef(Promise.resolve());
   const change = useCallback((id: number, to: Partial<Upload>) => setFiles((all) => all.map((one) => (one.id === id ? { ...one, ...to } : one))), []);
 
-  const start = useCallback(async (id: number, file: File) => {
-    const stop = new AbortController();
-    running.current.set(id, stop);
+  const send = useCallback(async (id: number, file: File, stop: AbortController) => {
     try {
+      stop.signal.throwIfAborted(); // taken out while it waited
       const done = await upload(file, (progress) => change(id, { progress }), stop.signal);
       change(id, { done, progress: 100 });
     } catch (error) {
@@ -66,19 +66,24 @@ export function useUploads() {
     }
     running.current.delete(id);
   }, [change]);
+  const start = useCallback((id: number, file: File) => {
+    const stop = new AbortController();
+    running.current.set(id, stop);
+    before.current = before.current.then(() => send(id, file, stop));
+  }, [send]);
 
   const add = useCallback((more: File[]) => {
     const next = more.map((file): Upload => ({ id: ++last, file, picture: file.type.startsWith("image/") ? URL.createObjectURL(file) : undefined, progress: 0, done: undefined, failed: undefined }));
     for (const { id, file, picture } of next) {
       if (picture) pictures.current.add(picture);
-      void start(id, file);
+      start(id, file);
     }
     setFiles((all) => [...all, ...next]);
   }, [start]);
 
   const again = useCallback(({ id, file }: Upload) => {
     change(id, { failed: undefined, progress: 0 });
-    void start(id, file);
+    start(id, file);
   }, [change, start]);
 
   const forget = useCallback((picture: string | undefined) => {

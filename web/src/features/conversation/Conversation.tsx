@@ -4,6 +4,7 @@ import { Navigate, useLocation, useMatch, useNavigate, useOutlet, useParams } fr
 import { type Boot, removedFrom } from "@/api/events";
 import { forgetMessages } from "@/api/messages";
 import { isAdmin, useBoot } from "@/app/boot";
+import { useAddPeople, useChannelForm, useInvite } from "@/app/dialogs";
 import { Page, useLeave } from "@/app/Page";
 import { BEHIND } from "@/app/RightPane";
 import { Avatar } from "@/components/ui/avatar";
@@ -13,17 +14,14 @@ import { Icon } from "@/components/ui/icon";
 import { Tag } from "@/components/ui/tag";
 import { toast } from "@/components/ui/toast";
 import { Tooltip } from "@/components/ui/tooltip";
-import { useChannelForm } from "@/features/channels/ChannelForm";
 import { ChannelMenu } from "@/features/channels/ChannelMenu";
 import { NotifyMenu } from "@/features/channels/NotifyMenu";
 import { Composer } from "@/features/composer/Composer";
-import { useInvite } from "@/features/invites/InvitePeople";
-import { useAddPeople } from "@/features/people/AddPeople";
 import { dotOf, nameOf, othersIn, titleOf } from "@/lib/people";
 import { useNarrow, usePhone } from "@/lib/phone";
 import { bringBack, type Channel as Of, channelIcon, join, people as peopleOf, setLast, useChannel } from "./channels";
 import { ConversationSkeleton } from "./ConversationSkeleton";
-import { articleOf } from "./editing";
+import { articleOf, boxIn } from "./editing";
 import { CantLoad, Messages } from "./Messages";
 
 const BACK = { label: "Back to your conversations", to: "/" };
@@ -59,16 +57,17 @@ function Closed({ was: { id, title } }: { was: { id: number; title: string } }) 
 
 function Channel({ channel, boot }: { channel: Of; boot: Boot }) {
   const { id, me, archived_at } = channel, title = titleOf(channel, boot), to = `/c/${id}`, dm = channel.kind === "dm", others = dm ? othersIn(channel, boot) : [];
-  const { invite, dialog } = useInvite(), { ask: edit, dialog: editor } = useChannelForm(channel), { ask: add, dialog: adder } = useAddPeople(channel, boot);
-  const navigate = useNavigate(), phone = usePhone(), narrow = useNarrow(), { pathname } = useLocation(), pane = useOutlet(boot), open = pane !== null, close = useLeave(to);
+  const { ask: invite, dialog } = useInvite(), { ask: edit, dialog: editor } = useChannelForm(channel), { ask: add, dialog: adder } = useAddPeople(channel, boot);
+  const navigate = useNavigate(), phone = usePhone(), narrow = useNarrow(), { pathname, state } = useLocation(), pane = useOutlet(boot), open = pane !== null, close = useLeave(to);
   const thread = useMatch("/c/:channel/t/:message")?.params.message;
 
-  // What opened the pane has the focus again when it closes: the message of the thread, or the button.
-  const opener = useRef<HTMLButtonElement>(null), was = useRef({ open, thread });
+  // What opened the pane has the focus again when it closes: the message, or where one writes when that is not there any more, or the button.
+  const opener = useRef<HTMLButtonElement>(null), from = Number(thread ?? state?.message), was = useRef({ open, from });
   useEffect(() => {
-    if (was.current.open && !open) (articleOf(Number(was.current.thread)) ?? opener.current)?.focus({ preventScroll: true });
-    was.current = { open, thread };
-  }, [open, thread]);
+    const { open: wasOpen, from: message } = was.current;
+    if (wasOpen && !open) (Number.isNaN(message) ? opener.current : articleOf(message) ?? boxIn(opener.current?.closest("main")))?.focus({ preventScroll: true });
+    was.current = { open, from };
+  }, [open, from]);
 
   // Who it is about: of a direct message with one person that one, of all others the people in it.
   const one = dm && others.length === 1 ? others[0]! : undefined, there = one ? `${to}/u/${one.id}` : `${to}/people`, isThere = pathname === there;
@@ -120,7 +119,9 @@ function Header({ channel, boot, phone, toPeople, children }: HeaderProps) {
         <h1 aria-label={name} className="flex min-w-0">
           <Button variant="ghost" className="min-w-0 shrink justify-start gap-2 text-title font-semibold max-sm:pr-2 max-sm:pl-0" {...toPeople}>
             {mark}
-            <span className="truncate">{name}<span className="sr-only">{one ? ", open profile" : `, ${people}`}</span></span>
+            {/* Apart from what one sees: as the end of it a screen reader would say "general , 11 people". */}
+            <span className="sr-only">{`${name}, ${one ? "open profile" : people}`}</span>
+            <span aria-hidden="true" className="truncate">{name}</span>
             {tag}
           </Button>
         </h1>
@@ -193,7 +194,7 @@ const Note = ({ children }: { children: ReactNode }) => (
 /** In place of the composer, where one cannot write: why, and what to do about it. */
 function Bar({ channel, boot }: { channel: Of; boot: Boot }) {
   const qc = useQueryClient(), [sending, setSending] = useState(false), { id, name, archived_at } = channel;
-  const press = (run: () => Promise<void>) => async (event: MouseEvent) => {
+  const press = (run: () => Promise<unknown>) => async (event: MouseEvent) => {
     event.currentTarget.closest("main")?.focus(); // the button goes, and the focus would go with it
     setSending(true);
     await run();

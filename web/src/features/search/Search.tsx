@@ -3,7 +3,6 @@ import { type KeyboardEvent, useEffect, useEffectEvent, useLayoutEffect, useRef,
 import { Link, useLocation, useNavigationType, useSearchParams } from "react-router";
 import { call, type Schema, words } from "@/api/client";
 import { useBoot } from "@/app/boot";
-import { HOME, Page } from "@/app/Page";
 import { Avatar } from "@/components/ui/avatar";
 import { Button, type ButtonProps } from "@/components/ui/button";
 import { type Command, CommandInput, CommandList } from "@/components/ui/command-list";
@@ -28,7 +27,7 @@ const TIMES = [{ value: "", label: "Any time" }, { value: "7", label: "Last 7 da
 const places = new Map<string, number>();
 
 /** `/search?q=&in=&from=&since=`: messages by their words. All of it is in the address, so the browser's Back leads to the same results. */
-export function Search() {
+export default function Search() {
   const [params, setParams] = useSearchParams(), { key, state } = useLocation(), boot = useBoot(), { channels } = useChannels();
   const query = params.get("q") ?? "", inside = Number(params.get("in")) || undefined, by = Number(params.get("from")) || undefined;
   const since = TIMES.some(({ value }) => value === params.get("since")) ? (params.get("since") ?? "") : "";
@@ -98,60 +97,58 @@ export function Search() {
   };
 
   return (
-    <Page title="Search" back={HOME} fill>
-      <div onKeyDown={move} className="flex min-h-0 flex-1 flex-col">
-        <div className="shrink-0 border-b px-8 py-4 max-sm:px-(--gutter) max-sm:py-3">
-          <div className="max-w-180">
-            <SearchInput ref={field} id="search" aria-label="Search messages" placeholder="Search messages" value={text} onValueChange={setText} />
-            <div role="group" aria-label="Narrow it down" className="mt-2 flex flex-wrap gap-2">
-              <Pick
-                label="In" none="Any channel" chosen={inside === undefined ? undefined : channel ? nameOf(channel, boot) : "Somewhere"} find="Find a channel"
-                options={channels.filter(({ kind, me }) => kind !== "dm" || me).map((one): Command => {
-                  const [first] = othersIn(one, boot);
-                  return { id: String(one.id), label: nameOf(one, boot), ...(one.kind === "dm" ? { user: first } : { icon: channelIcon(one) }) };
-                }).sort((a, b) => Number(!!a.user) - Number(!!b.user) || a.label.localeCompare(b.label))}
-                onPick={(id) => set({ in: id })}
-              />
-              <Pick
-                label="From" none="Anyone" chosen={by === undefined ? undefined : (author?.name ?? "Somebody")} find="Find someone"
-                options={[...boot.users].sort((a, b) => a.name.localeCompare(b.name)).map((user) => ({ id: String(user.id), label: user.name, note: `@${user.handle}`, user }))}
-                onPick={(id) => set({ from: id })}
-              />
-              <Menu trigger={<Filter label="When" value={TIMES.find(({ value }) => value === since)!.label} on={since !== ""} />}>
-                <MenuRadio label="When" options={TIMES} value={since} onValueChange={(next) => set({ since: next })} />
-              </Menu>
-            </div>
+    <div onKeyDown={move} className="flex min-h-0 flex-1 flex-col">
+      <div className="shrink-0 border-b px-8 py-4 max-sm:px-(--gutter) max-sm:py-3">
+        <div className="max-w-180">
+          <SearchInput ref={field} id="search" aria-label="Search messages" placeholder="Search messages" value={text} onValueChange={setText} />
+          <div role="group" aria-label="Narrow it down" className="mt-2 flex flex-wrap gap-2">
+            <Pick
+              label="In" none="Any channel" chosen={inside === undefined ? undefined : channel ? nameOf(channel, boot) : "Somewhere"} find="Find a channel"
+              options={channels.filter(({ kind, me }) => kind !== "dm" || me).map((one): Command => {
+                const [first] = othersIn(one, boot);
+                return { id: String(one.id), label: nameOf(one, boot), ...(one.kind === "dm" ? { user: first } : { icon: channelIcon(one) }) };
+              }).sort((a, b) => Number(!!a.user) - Number(!!b.user) || a.label.localeCompare(b.label))}
+              onPick={(id) => set({ in: id })}
+            />
+            <Pick
+              label="From" none="Anyone" chosen={by === undefined ? undefined : (author?.name ?? "Somebody")} find="Find someone"
+              options={[...boot.users].sort((a, b) => a.name.localeCompare(b.name)).map((user) => ({ id: String(user.id), label: user.name, note: `@${user.handle}`, user }))}
+              onPick={(id) => set({ from: id })}
+            />
+            <Menu trigger={<Filter label="When" value={TIMES.find(({ value }) => value === since)!.label} on={since !== ""} />}>
+              <MenuRadio label="When" options={TIMES} value={since} onValueChange={(next) => set({ since: next })} />
+            </Menu>
           </div>
         </div>
-        <div ref={scroller} onScroll={({ currentTarget }) => places.set(key, currentTarget.scrollTop)} className="min-h-0 flex-1 overflow-y-auto px-8 py-4 max-sm:px-(--gutter)">
-          <div className="max-w-180">
-            {!enough(query) ? (
-              <EmptyState inline icon="search" title="Search messages" text="Words in any channel you can read. Results are newest first." />
-            ) : looks && error && !data ? (
-              <EmptyState inline icon="warning" title={words(error)} action={<Button onClick={() => { field.current?.focus(); void refetch(); }}>Try again</Button>} />
-            ) : waits ? <Waiting /> : found.length === 0 ? (
-              <EmptyState
-                inline
-                icon="search"
-                title={`Nothing found for “${query}”`}
-                text="Try fewer or other words."
-                action={narrowed && <Button onClick={() => { field.current?.focus(); set({ in: "", from: "", since: "" }); }}>Search everywhere</Button>}
-              />
-            ) : (
-              <>
-                <ul aria-label="Messages found" className="-mx-2">
-                  {found.map((message) => <Result key={message.id} message={message} query={query} channel={channels.find(({ id }) => id === message.channel_id)} />)}
-                </ul>
-                <div ref={end} />
-                {isFetchingNextPage && <Waiting rows={2} />}
-                {error && !isFetchingNextPage && <div className="flex justify-center py-4"><Button onClick={() => void fetchNextPage()}>Try again</Button></div>}
-              </>
-            )}
-          </div>
-        </div>
-        <p role="status" className="sr-only">{looks && data && !isPlaceholderData ? (found.length === 0 ? "Nothing found" : `${found.length}${hasNextPage ? " or more" : ""} found`) : ""}</p>
       </div>
-    </Page>
+      <div ref={scroller} onScroll={({ currentTarget }) => places.set(key, currentTarget.scrollTop)} className="min-h-0 flex-1 overflow-y-auto px-8 py-4 max-sm:px-(--gutter)">
+        <div className="max-w-180">
+          {!enough(query) ? (
+            <EmptyState inline icon="search" title="Search messages" text="Words in any channel you can read. Results are newest first." />
+          ) : looks && error && !data ? (
+            <EmptyState inline icon="warning" title={words(error)} action={<Button onClick={() => { field.current?.focus(); void refetch(); }}>Try again</Button>} />
+          ) : waits ? <Waiting /> : found.length === 0 ? (
+            <EmptyState
+              inline
+              icon="search"
+              title={`Nothing found for “${query}”`}
+              text="Try fewer or other words."
+              action={narrowed && <Button onClick={() => { field.current?.focus(); set({ in: "", from: "", since: "" }); }}>Search everywhere</Button>}
+            />
+          ) : (
+            <>
+              <ul aria-label="Messages found" className="-mx-2">
+                {found.map((message) => <Result key={message.id} message={message} query={query} channel={channels.find(({ id }) => id === message.channel_id)} />)}
+              </ul>
+              <div ref={end} />
+              {isFetchingNextPage && <Waiting rows={2} />}
+              {error && !isFetchingNextPage && <div className="flex justify-center py-4"><Button onClick={() => void fetchNextPage()}>Try again</Button></div>}
+            </>
+          )}
+        </div>
+      </div>
+      <p role="status" className="sr-only">{looks && data && !isPlaceholderData ? (found.length === 0 ? "Nothing found" : `${found.length}${hasNextPage ? " or more" : ""} found`) : ""}</p>
+    </div>
   );
 }
 

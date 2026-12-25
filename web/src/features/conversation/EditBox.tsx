@@ -14,7 +14,7 @@ import { stopEditing } from "./editing";
 export function EditBox({ message, onDelete }: { message: Message; onDelete: () => void }) {
   const qc = useQueryClient(), boot = useBoot(), channel = boot.channels.find(({ id }) => id === message.channel_id), [text, setText] = useState(message.text), [saving, setSaving] = useState(false);
   const box = useRef<BoxHandle>(null), most = boot.max_message, length = lengthOf(clean(text)), says = counter(length, most), long = length > most;
-  useEffect(() => box.current?.focus(), []);
+  useEffect(() => box.current?.focus(true), []);
 
   const save = async () => {
     const next = clean(text);

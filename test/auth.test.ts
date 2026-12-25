@@ -5,7 +5,7 @@ import { hash } from "../src/server/auth";
 import { newResetLink, newSetupLink } from "../src/server/links";
 import { version } from "../src/version";
 import { KEYS } from "./samples";
-import { Client, type Failed, NOW, PASSWORD, TestServer } from "./server";
+import { Client, type Failed, type Listener, NOW, PASSWORD, TestServer } from "./server";
 
 const HOUR = 3_600_000, DAY = 24 * HOUR;
 const HASH = /^\$argon2id\$v=19\$m=19456,t=2,p=1\$[A-Za-z0-9+/]{43}\$[A-Za-z0-9+/]{43}$/;
@@ -395,6 +395,29 @@ test("whoever comes back within 90 days stays signed in", async () => {
   server.clock.advance(1);
   server.app.cleanUp();
   expect(server.sql("SELECT id FROM sessions")).toEqual([]);
+});
+
+test("a token is used by a file and by a stream too, and a session only by an operation", async () => {
+  await using server = await TestServer.start();
+  const ada = server.person("ada"), token = server.token(ada, ada), { url } = (await (await ada.upload("rack.txt", "a rack")).json()) as { url: string };
+  const used = () => server.sql("SELECT s.last_used_at AS session, t.last_used_at AS token FROM sessions s, tokens t")[0];
+  expect(used()).toEqual({ session: NOW, token: null });
+  let ears: Listener | undefined;
+  for (const use of [
+    async (one: Client) => { expect((await one.upload("a.txt", "a")).status).toBe(200); },
+    async (one: Client) => { expect((await one.fetch(url)).status).toBe(200); },
+    async (one: Client) => { const heard = one.listen(); await heard.ready(); if (one === token) ears = heard; },
+  ]) {
+    server.clock.advance(HOUR);
+    await use(ada);
+    await use(token);
+    expect(used()).toEqual({ session: NOW, token: server.clock.now() });
+  }
+  // A stream that stays open is looked up again and again.
+  server.clock.advance(HOUR);
+  server.app.store.write((tx) => tx.checks.add(ada.id));
+  expect(used()).toEqual({ session: NOW, token: server.clock.now() });
+  expect(ears!.socket.readyState).toBe(WebSocket.OPEN);
 });
 
 test("a call goes on when its use cannot be noted", async () => {

@@ -1,9 +1,11 @@
-import { createCn } from "cn/config";
+import { type ClassValue, createCn } from "cn/engine";
+import { cnTables } from "./cn-tables" with { type: "macro" };
 
-/**
- * Joins class names; of two that clash the last wins. It must know our text sizes: to it, an unknown text-<name> is a
- * colour, and cn("text-title", "text-muted-foreground") would drop the size.
- */
-export const cn = createCn({
-  extend: { classGroups: { "font-size": [{ text: ["tag", "code", "title", "hero"] }] } },
-});
+const sums = (_: string, value: unknown) => {
+  let sum = 0;
+  return Array.isArray(value) && typeof value[0] === "number" ? Int32Array.from(value, (step: number) => (sum += step)) : value;
+};
+const merge = createCn(JSON.parse(cnTables(), sums));
+
+/** Joins class names; of two that clash the last wins. */
+export const cn = (...classes: ClassValue[]) => merge(...classes);

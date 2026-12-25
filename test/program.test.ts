@@ -110,6 +110,27 @@ describe("one folder", () => {
     await next.stop();
   }, 20_000);
 
+  test("a flag before the command counts, or is refused", async () => {
+    const folder = data(), server = await serve(folder, { lines: 2 }), copy = path.join(newHome(), "backup"), nowhere = data();
+    const at = (where: string) => [`--data=${where}`, `--addr=${server.url.slice(7)}`];
+    const made = await moot(...at(folder), "setup-link");
+    expect([made.code, made.err, made.out]).toEqual([0, "", expect.stringMatching(new RegExp(`^${server.url}/setup#`))]);
+    await setUp({ url: server.url, link: made.out.trim() });
+    expect(await moot(...at(folder), "reset-link", "ada")).toMatchObject({ code: 0, err: "" });
+    expect(await moot(`--data=${folder}`, "backup", copy)).toMatchObject({ code: 0, err: "" });
+    expect(existsSync(path.join(copy, "moot.db"))).toBe(true);
+    expect(await moot(...at(folder), "serve")).toEqual({ code: 1, out: "", err: `error: Another moot is already using ${folder}.\n` });
+    // Never the folder of whoever runs it.
+    const env = { MOOT_DATA: folder }, run = async (...args: string[]) => { const child = spawn(args, { env }); return [await child.exited, await new Response(child.stdout).text(), await new Response(child.stderr).text()]; };
+    for (const command of [["serve"], ["backup", `${copy}-2`], ["setup-link"], ["reset-link", "ada"]]) {
+      if (command[0] !== "serve") expect((await run(`--data=${nowhere}`, ...command))[0]).toBe(4);
+      expect(await run("--bogus", ...command)).toEqual([2, "", expect.stringContaining("unexpected argument '--bogus' found")]);
+      expect(await run("--help", ...command)).toEqual([0, expect.stringContaining(`Usage: moot ${command[0]}`), ""]);
+    }
+    expect(existsSync(`${copy}-2`)).toBe(false);
+    await server.stop();
+  }, 20_000);
+
   test("one that is open to others keeps its mode, and what moot puts in it is closed", async () => {
     const folder = data();
     mkdirSync(folder, { recursive: true });

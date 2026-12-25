@@ -2,7 +2,7 @@
 
 What changed for people who use or host moot.ts. Newest first.
 
-## 0.1.0 (not released yet)
+## 0.1.0 (2026-12-25)
 
 The first version: moot, written for Bun.
 

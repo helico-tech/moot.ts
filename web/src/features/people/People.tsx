@@ -4,6 +4,7 @@ import { useParams } from "react-router";
 import { call, type Schema, words } from "@/api/client";
 import { MEMBERS } from "@/api/events";
 import { isAdmin, useBoot } from "@/app/boot";
+import { useAddPeople, useInvite } from "@/app/dialogs";
 import { RightPane } from "@/app/RightPane";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -17,10 +18,8 @@ import { Menu, MenuItem } from "@/components/ui/menu";
 import { Tag } from "@/components/ui/tag";
 import { toast } from "@/components/ui/toast";
 import { type Channel, useChannel } from "@/features/conversation/channels";
-import { useInvite } from "@/features/invites/InvitePeople";
 import { useFinder } from "@/lib/find";
 import { dotOf, titleOf } from "@/lib/people";
-import { useAddPeople } from "./AddPeople";
 import { useMembers } from "./members";
 
 /** Up to this many one sees at a glance, without a field to look for somebody. */
@@ -35,7 +34,7 @@ export function People() {
 
 function List({ channel }: { channel: Channel }) {
   const boot = useBoot(), { users, workspace, me } = boot, { contains } = useFinder(), [typed, setTyped] = useState("");
-  const { invite, dialog } = useInvite(), { ask: add, dialog: adder } = useAddPeople(channel, boot);
+  const { ask: invite, dialog } = useInvite(), { ask: add, dialog: adder } = useAddPeople(channel, boot);
   const { data, error, refetch } = useMembers(channel.id), [removing, setRemoving] = useState<Schema<"User">>();
 
   const wanted = typed.trim(), general = channel.id === workspace.general_id;

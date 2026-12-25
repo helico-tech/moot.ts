@@ -22,7 +22,8 @@ function write(box: HTMLTextAreaElement, from: number, to: number, text: string)
 }
 
 export type BoxHandle = {
-  focus: () => void;
+  /** `end`: with the caret after the text, for who opens it to write on. */
+  focus: (end?: boolean) => void;
   /** Puts this where the caret is, in place of what is selected. `apart`: with a space before it when a word stands there. */
   insert: (text: string, apart?: boolean) => void;
 };
@@ -56,7 +57,15 @@ export function Box({ value, onValueChange, channel, boot, label, placeholder, r
   const word = open && open.kind + open.word, at = ready?.word === word ? Math.min(ready?.at ?? 0, rows.length - 1) : 0;
 
   useImperativeHandle(ref, () => ({
-    focus: () => box.current?.focus(),
+    focus: (end = false) => {
+      const el = box.current!, { length } = el.value;
+      if (end) {
+        el.setSelectionRange(length, length);
+        setClosed(askedAt(el.value, length)?.from); // nobody asks yet: Enter and Esc are for the box
+      }
+      el.focus();
+      if (end) el.scrollTop = el.scrollHeight;
+    },
     insert: (text, apart = false) => {
       const el = box.current!, space = apart && /\S/.test(el.value[el.selectionStart - 1] ?? "") ? " " : "";
       write(el, el.selectionStart, el.selectionEnd, space + text);
@@ -123,7 +132,7 @@ export function Box({ value, onValueChange, channel, boot, label, placeholder, r
         onBlur={() => setAsked(undefined)}
         onKeyDown={onKeyDown}
         onPaste={onPaste}
-        className={cn("field-sizing-content block max-h-[40dvh] w-full min-w-0 resize-none overscroll-contain bg-transparent text-base wrap-anywhere outline-none placeholder:text-faint read-only:text-muted-foreground", className)}
+        className={cn("field-sizing-content block max-h-[40dvh] w-full min-w-0 resize-none overscroll-contain bg-transparent text-base wrap-anywhere outline-none placeholder-shown:overflow-hidden placeholder-shown:whitespace-nowrap placeholder:truncate placeholder:text-faint read-only:text-muted-foreground", className)}
       />
       {rows.length > 0 && open && <Completions id={list} label={what} rows={rows} match={open.word} at={at} onPick={pick} />}
     </>

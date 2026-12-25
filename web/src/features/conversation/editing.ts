@@ -21,3 +21,15 @@ export function stopEditing() {
 
 /** The message on the page, when it is there: that of the pane, or else that of the conversation. */
 export const articleOf = (id: number) => [...document.querySelectorAll<HTMLElement>(`article[data-message="${id}"]`)].findLast((el) => el.checkVisibility({ visibilityProperty: true })) ?? null;
+
+/** Where one writes in this pane or page, or all of it: where there is no box, and on a touch screen, where that would bring the keyboard. */
+export const boxIn = (part: HTMLElement | null | undefined) =>
+  (matchMedia("(pointer: coarse)").matches ? null : part?.querySelector<HTMLElement>("[data-slot=composer] textarea")) ?? part ?? null;
+
+/** What gets the focus when this message is deleted: the next one, or the one before it, or where one writes. One with answers leaves its place. */
+export function besides({ id, reply_count }: Message) {
+  const article = articleOf(id);
+  if (!article || reply_count > 0) return article;
+  const all = [...(article.closest("[role=log]")?.querySelectorAll<HTMLElement>("article") ?? [])], at = all.indexOf(article);
+  return all[at + 1] ?? all[at - 1] ?? boxIn(article.closest<HTMLElement>("aside, main"));
+}

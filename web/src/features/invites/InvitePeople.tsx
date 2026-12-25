@@ -18,7 +18,7 @@ const USES = [{ value: "1", label: "1" }, { value: "10", label: "10" }, { value:
 /** Whether only this computer can open it. */
 export const isLocal = (url: string) => ["localhost", "127.0.0.1", "[::1]"].includes(new URL(url).hostname);
 
-/** The dialog that makes an invite link: `dialog` stands beside what opens it, and `invite` opens it. */
+/** The dialog that makes an invite link: `dialog` stands beside what opens it, and `ask` opens it. */
 export function useInvite() {
   const qc = useQueryClient(), [open, setOpen] = useState(false);
   const [days, setDays] = useState("7"), [uses, setUses] = useState("10");
@@ -30,7 +30,7 @@ export function useInvite() {
   const link = useRef<HTMLDivElement>(null);
   useEffect(() => { if (made) link.current?.querySelector("button")?.focus(); }, [made]);
 
-  const invite = ({ currentTarget }: Pick<MouseEvent, "currentTarget">) => {
+  const ask = ({ currentTarget }: Pick<MouseEvent, "currentTarget">) => {
     opener.current = currentTarget;
     setDays("7");
     setUses("10");
@@ -76,5 +76,5 @@ export function useInvite() {
       )}
     </Dialog>
   );
-  return { invite, dialog };
+  return { ask, dialog };
 }

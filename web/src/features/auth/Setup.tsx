@@ -13,7 +13,7 @@ import { useToken } from "./token";
 const NEW_LINK = <>Run <Code>moot setup-link</Code> on the server for a new one.</>;
 
 /** `/setup#<token>`: whoever runs the server names the workspace, and is its owner. */
-export function Setup() {
+export default function Setup() {
   const navigate = useNavigate(), qc = useQueryClient(), { needsSetup, isPending } = useServer();
   const token = useToken("/setup"), [refused, setRefused] = useState<string>();
 

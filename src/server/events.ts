@@ -3,7 +3,7 @@ import type { ServerWebSocket } from "bun";
 import type { EventData, EventType } from "../api/types";
 import { version } from "../version";
 import type { App } from "./app";
-import { type Key, lookUp } from "./auth";
+import { type Key, lookUp, touchToken } from "./auth";
 import type { Sent } from "./store";
 import { eventsAfter, frame, inRange, newestSeq } from "./store/events";
 import { isDeactivated } from "./store/people";
@@ -67,6 +67,7 @@ export class Hub {
       if (this.#app.stopping) return ws.close(...RESTARTING);
       const caller = lookUp(this.#app, data.key);
       if (!caller) return ws.close(...SIGNED_OUT);
+      touchToken(this.#app, caller);
       data.user = caller.id;
       if (data.since !== null && !/^\d{1,16}$/.test(data.since)) return ws.close(...BAD_SINCE);
       const all = this.#of.get(caller.id) ?? new Set();
@@ -123,7 +124,8 @@ export class Hub {
   /** Looks the session or token up again, and closes when it is gone. A database that is busy is no sign-out. */
   #look(ws: Socket) {
     try {
-      if (lookUp(this.#app, ws.data.key)) return false;
+      const caller = lookUp(this.#app, ws.data.key);
+      if (caller) { touchToken(this.#app, caller); return false; } // a stream may be open for weeks
       ws.close(...(this.#app.store.read((tx) => isDeactivated(tx, ws.data.user)) ? DEACTIVATED : SIGNED_OUT));
       return true;
     } catch { return false; }
