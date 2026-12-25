@@ -1,0 +1,322 @@
+import type { Page } from "@playwright/test";
+import { expect, test } from "./fixtures";
+import { signIn } from "./person";
+
+// The frame around every screen (ui.md, sections 3 and 5.2). How it looks is in the pictures of `home`, `settings` and `not-found`.
+
+const LIGHT = "rgb(255, 255, 255)", DARK = "rgb(25, 26, 30)"; // --bg
+const PHONE = { width: 390, height: 844 };
+const ground = (page: Page) => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+const barColours = (page: Page) => page.locator("meta[name=theme-color]").evaluateAll((metas) => metas.map((meta) => meta.getAttribute("content")));
+const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
+const home = (page: Page) => page.getByRole("main", { name: "#general" });
+
+test("E0-08 the theme follows the system, or the choice", async ({ server }) => {
+  const page = await (await server.setup()).open("/settings");
+  await page.emulateMedia({ colorScheme: "light" });
+  const theme = page.getByRole("radiogroup", { name: "Theme" }), choice = (name: string) => theme.getByRole("radio", { name });
+  await expect(choice("System")).toBeChecked();
+  expect(await ground(page)).toBe(LIGHT);
+  await page.emulateMedia({ colorScheme: "dark" });
+  expect(await ground(page)).toBe(DARK);
+  await page.emulateMedia({ colorScheme: "light" });
+  expect(await ground(page)).toBe(LIGHT);
+
+  await choice("Dark").click();
+  await expect(choice("Dark")).toBeChecked();
+  expect(await ground(page)).toBe(DARK);
+  expect(await page.evaluate(() => localStorage.getItem("moot.theme"))).toBe("dark");
+
+  // The page is read and none of the app has run: a theme that the app sets comes too late.
+  await page.addInitScript(() => document.addEventListener("readystatechange", () => {
+    const { dataset } = document.documentElement;
+    dataset.first ??= `${document.readyState}, ${dataset.theme}`;
+  }));
+  await page.reload();
+  await expect(choice("Dark")).toBeChecked();
+  expect(await page.locator("html").getAttribute("data-first"), "no light flash").toBe("interactive, dark");
+  expect(await ground(page)).toBe(DARK);
+  expect(await barColours(page)).toEqual(["#141518", "#141518"]);
+
+  await choice("System").click();
+  expect(await ground(page)).toBe(LIGHT);
+  expect(await barColours(page)).toEqual(["#f6f6f8", "#141518"]);
+});
+
+test("another tab follows a change of the theme", async ({ server }) => {
+  const mia = await server.setup(), page = await mia.open("/settings"), other = await mia.open("/settings");
+  await other.emulateMedia({ colorScheme: "light" });
+  await expect(other.getByRole("radio", { name: "System" })).toBeChecked();
+  await page.getByRole("radio", { name: "Dark" }).click();
+  await expect(other.getByRole("radio", { name: "Dark" })).toBeChecked();
+  expect(await ground(other)).toBe(DARK);
+  await page.getByRole("radio", { name: "System" }).click();
+  await expect(other.getByRole("radio", { name: "System" })).toBeChecked();
+  expect(await ground(other)).toBe(LIGHT);
+});
+
+test("where the browser keeps nothing the theme can be chosen, and `/` leads somewhere", async ({ server }) => {
+  const page = await (await server.setup()).open("/kit/lists");
+  await page.addInitScript(() => Object.defineProperty(window, "localStorage", { get: () => { throw new DOMException("no", "SecurityError"); } }));
+  await page.goto("/settings");
+  await page.getByRole("radio", { name: "Dark" }).click();
+  await expect(page.getByRole("radio", { name: "Dark" })).toBeChecked();
+  expect(await ground(page)).toBe(DARK);
+  await page.goto("/");
+  await expect(home(page)).toBeVisible();
+});
+
+test("E0-10 an unknown address has a way home", async ({ server, page: stranger, expectErrors }) => {
+  const page = await (await server.setup()).open("/");
+  const lost = page.getByRole("main").getByRole("heading", { name: "This page doesn’t exist", level: 1 });
+  expect((await page.goto("/nothing/here.there"))?.status()).toBe(200);
+  await expect(lost).toBeVisible();
+  await page.reload();
+  await expect(lost).toBeVisible();
+  await page.getByRole("button", { name: "Go to your messages" }).click();
+  await expect(home(page)).toBeVisible();
+  await expect(page).toHaveURL(/\/c\/\d+$/);
+  await page.goBack();
+  await expect(lost).toBeVisible();
+
+  // A conversation that is not there has a page of its own, and so has every address for somebody who is not signed in.
+  await page.goto("/c/12345");
+  await page.getByRole("main", { name: "There’s nothing here for you" }).getByRole("button", { name: "Go to your messages" }).click();
+  await expect(home(page)).toBeVisible();
+  expectErrors(/401/);
+  await stranger.goto("/nothing/here");
+  await expect(stranger.getByRole("heading", { name: "This page doesn’t exist" })).toBeVisible();
+  await expect(stranger.getByRole("navigation")).toHaveCount(0);
+  await stranger.getByRole("button", { name: "Go to your messages" }).click();
+  await expect(stranger).toHaveURL("/login");
+
+  const api = await page.request.post("/api/nothing");
+  expect([api.status(), (await api.json()).error.code]).toEqual([404, "not_found"]);
+});
+
+test("`/` leads to the conversation that was open last, and a name to its channel", async ({ server }) => {
+  const mia = await server.setup(), page = await mia.open("/c/general");
+  await expect(home(page)).toBeVisible();
+  await expect(page).toHaveURL(/\/c\/\d+$/);
+  const general = new URL(page.url()).pathname;
+  expect(await page.evaluate(() => localStorage.getItem("moot.last"))).toBe(general.split("/").at(-1));
+  await page.evaluate(() => localStorage.setItem("moot.last", "12345")); // one that is gone
+  await page.goto("/");
+  await expect(page).toHaveURL(general);
+  await expect(page.getByRole("link", { name: "general" })).toHaveAttribute("aria-current", "page");
+  await page.keyboard.press("Tab");
+  await expect(button(page, "Test")).toBeFocused(); // nobody has pressed anything, so the page starts at its top
+});
+
+test("a part of the app that does not load says so in its pane, and the rest works on @webkit", async ({ server }) => {
+  const mia = await server.setup(), page = await mia.open("/kit/lists");
+  mia.expectErrors(/502/, /import|module script/i);
+  const part = "**/assets/Settings*", main = page.getByRole("main"), broken = main.getByRole("heading", { name: "Something broke here", level: 2 });
+  let opened = 0;
+  page.on("domcontentloaded", () => { opened++; });
+  await page.route(part, (route) => route.fulfill({ status: 502 }));
+  await page.goto("/");
+  await page.getByRole("button", { name: "Test", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Settings" }).click();
+  await expect(broken).toBeVisible();
+  await expect(main.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
+  expect(opened, "one reload, in case the server has a newer app").toBe(2);
+  await button(page, "Try again").click();
+  await expect(main).toBeFocused();
+  await expect(broken).toBeVisible();
+  await page.getByRole("link", { name: "Back to chat" }).click();
+  await expect(home(page)).toBeVisible();
+
+  await page.goto("/settings");
+  await expect(broken).toBeVisible();
+  await page.unroute(part);
+  await button(page, "Try again").click();
+  await expect(page.getByRole("radio", { name: "System" })).toBeVisible();
+  await expect(broken).toHaveCount(0);
+  expect(opened, "and no other").toBe(3);
+});
+
+test("a part of the app that is gone after an upgrade brings the new app", async ({ server }) => {
+  const mia = await server.setup(), page = await mia.open("/kit/lists");
+  mia.expectErrors(/404/, /import/);
+  let opened = 0;
+  page.on("domcontentloaded", () => { opened++; });
+  await page.route("**/assets/Settings*", (route) => route.fulfill({ status: 404 }), { times: 1 });
+  await page.goto("/settings");
+  await expect(page.getByRole("radio", { name: "System" })).toBeVisible();
+  expect(opened).toBe(2);
+});
+
+test("with the network gone the app stays, and goes on when it is back @webkit", async ({ server }) => {
+  const mia = await server.setup(), page = await mia.open("/kit/lists"), context = page.context();
+  mia.expectErrors(/internet|connection|network|import|module script|could not connect|WebKit encountered an internal error/i);
+  const broken = page.getByRole("heading", { name: "Something broke here" }), system = page.getByRole("radio", { name: "System" });
+  let opened = 0;
+  page.on("domcontentloaded", () => { opened++; });
+  const settings = async () => {
+    await page.getByRole("button", { name: "Test", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Settings" }).click();
+  };
+  await page.goto("/");
+  await expect(home(page)).toBeVisible();
+  await context.setOffline(true);
+  await settings();
+  await expect(broken).toBeVisible();
+  await context.setOffline(false);
+  await page.getByRole("link", { name: "Back to chat" }).click();
+  await server.stop(); // the same when only the server is gone
+  await settings();
+  await expect(broken).toBeVisible();
+  await server.start();
+  await button(page, "Try again").click();
+  await expect(system).toBeVisible();
+  expect(opened).toBe(1);
+});
+
+test.describe("with the demo team", () => {
+  test.use({ serve: { kind: "team" } });
+  test.beforeEach(({ context, server }) => signIn(context, server));
+
+  test("the workspace menu leads to settings and back, with the keyboard alone @webkit", async ({ page, server, browserName }) => {
+    const tab = browserName === "webkit" ? "Alt+Tab" : "Tab"; // Safari's way to the buttons
+    const { version } = JSON.parse((await server.cli(["server", "info", "--json"])).stdout);
+    await page.goto("/");
+    const workspace = page.getByRole("button", { name: "Harbour Bikes" }), menu = page.getByRole("menu"), main = page.getByRole("main");
+    await expect(home(page)).toBeVisible();
+    await expect(page).toHaveTitle("#general · Harbour Bikes");
+    await page.keyboard.press(tab);
+    await expect(workspace).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(menu.getByRole("menuitem")).toHaveText(["Invite people", "Browse channels", "Settings"]);
+    await expect(menu).toContainText(`moot ${version}`);
+    await page.keyboard.press("Escape");
+    await expect(menu).toHaveCount(0);
+    await expect(workspace).toBeFocused();
+
+    await page.keyboard.press("Enter");
+    await expect(menu.getByRole("menuitem", { name: "Invite people" })).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowDown");
+    await expect(menu.getByRole("menuitem", { name: "Settings" })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL("/settings");
+    await expect(page).toHaveTitle("Settings · Harbour Bikes");
+    await expect(menu).toHaveCount(0);
+    await expect(main).toBeFocused(); // what was pressed is gone
+    const system = page.getByRole("radio", { name: "System" });
+    await expect(system).toBeVisible(); // it loads after the frame of the page
+    await page.keyboard.press(tab);
+    await expect(system).toBeFocused();
+    for (const name of ["Workspace", "Invites", "On this device", "Back to chat"]) {
+      await page.keyboard.press(`Shift+${tab}`);
+      await expect(page.getByRole("link", { name })).toBeFocused();
+    }
+    await page.keyboard.press("Enter");
+    await expect(home(page)).toBeVisible();
+    await expect(main).toBeFocused();
+    await expect(main).toHaveAccessibleName("#general");
+  });
+
+  test("a phone shows one pane at a time, and its back works @webkit", async ({ page }) => {
+    const list = page.getByRole("main", { name: "Harbour Bikes" }), general = list.getByRole("link", { name: "general" }), channel = home(page);
+    const back = (name: string) => page.getByRole("button", { name }).click();
+    await page.setViewportSize(PHONE);
+    await page.goto("/");
+    await expect(general).toBeVisible();
+    await expect(page).toHaveURL("/");
+    await expect(page).toHaveTitle("Harbour Bikes");
+    await general.click();
+    await expect(channel).toBeFocused();
+    await expect(page.getByRole("navigation")).toHaveCount(0);
+    await back("Back to your conversations");
+    await expect(general).toBeVisible();
+    await page.goForward(); // the arrow went back, as the browser does
+    await expect(channel).toBeVisible();
+    await page.goBack();
+
+    await page.getByRole("button", { name: "Harbour Bikes" }).click();
+    await page.getByRole("menuitem", { name: "Settings" }).click();
+    await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
+    await expect(page.getByRole("navigation")).toHaveCount(0);
+    await back("Back to chat");
+    await expect(general).toBeVisible();
+    await page.goForward();
+    await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
+
+    await page.goto("/nothing");
+    await page.goto("/settings"); // nothing of ours comes before it
+    await back("Back to chat");
+    await expect(general).toBeVisible();
+    await page.goBack();
+    await expect(page.getByRole("heading", { name: "This page doesn’t exist" })).toBeVisible();
+    await expect(page.locator("[data-slot=page-header]")).toHaveText("Harbour Bikes");
+    await back("Back to chat");
+    await expect(general).toBeVisible();
+
+    // A window that becomes wide shows what a wide one has at this address.
+    await page.setViewportSize({ width: 1100, height: 900 });
+    await expect(channel).toBeVisible();
+    await expect(page.getByRole("navigation")).toBeVisible();
+  });
+
+  test("the focus is not lost when the window crosses to the other layout", async ({ page }) => {
+    await page.goto("/settings");
+    const main = page.getByRole("main"), arrow = page.getByRole("button", { name: "Back to chat" });
+    await expect(page.getByRole("radio", { name: "System" })).toBeVisible();
+    await page.keyboard.press("Tab"); // nobody has pressed anything, so the page starts at its top
+    await expect(page.getByRole("link", { name: "Back to chat" })).toBeFocused();
+    await page.setViewportSize(PHONE);
+    await expect(main).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(arrow).toBeFocused();
+    await page.setViewportSize({ width: 1100, height: 900 });
+    await expect(main).toBeFocused();
+    // What is still there keeps it.
+    await page.getByRole("radio", { name: "System" }).focus();
+    await page.setViewportSize(PHONE);
+    await expect(arrow).toBeVisible();
+    await expect(page.getByRole("radio", { name: "System" })).toBeFocused();
+  });
+
+  test("settings are there at once when they are opened from the menu", async ({ page }) => {
+    await page.goto("/");
+    const file = page.waitForResponse("**/assets/Settings*");
+    await page.getByRole("button", { name: "Harbour Bikes" }).click();
+    await (await file).finished();
+    // How long the page says that it is loading. A skeleton shows after 150 ms, and React's own `lazy` would hold it for 300.
+    await page.evaluate(() => {
+      const seen = window as { busy?: number };
+      let since = 0;
+      seen.busy = 0;
+      new MutationObserver(() => {
+        const now = performance.now(), busy = document.querySelector("main [aria-busy=true]") !== null;
+        if (busy) since ||= now;
+        else if (since) { seen.busy = Math.max(seen.busy!, now - since); since = 0; }
+      }).observe(document.body, { childList: true, subtree: true });
+    });
+    await page.getByRole("menuitem", { name: "Settings" }).click();
+    await expect(page.getByRole("radio", { name: "System" })).toBeVisible();
+    await page.getByRole("link", { name: "Workspace" }).click();
+    await expect(page.getByRole("textbox", { name: "Name" })).toBeFocused();
+    expect(await page.evaluate(() => (window as { busy?: number }).busy)).toBeLessThan(150);
+  });
+
+  test("the three layouts hold, and the window itself never scrolls", async ({ page }) => {
+    for (const path of ["/", "/c/general", "/channels", "/settings", "/settings/invites", "/settings/workspace", "/nothing/here"]) {
+      for (const [width, height] of [[1920, 1080], [1100, 900], [1099, 900], [700, 900], [699, 900], [390, 844], [320, 568], [844, 200]] as const) {
+        await page.setViewportSize({ width, height });
+        await page.goto(path);
+        const main = page.getByRole("main"), at = `${path} at ${width}×${height}`;
+        await expect(main).toBeVisible();
+        await expect(page.locator("[aria-busy=true]")).toHaveCount(0);
+        const { x, y, width: wide, height: high } = (await main.boundingBox())!, sidebar = await page.getByRole("navigation").count();
+        if (width >= 700) expect([x, y, wide, high, sidebar], at).toEqual([256, 0, width - 256, height, 1]);
+        else expect([x, y, wide, high, sidebar], at).toEqual([0, 0, width, height, path === "/" ? 1 : 0]);
+        const { scrollWidth, scrollHeight } = await page.evaluate(() => ({ scrollWidth: document.documentElement.scrollWidth, scrollHeight: document.documentElement.scrollHeight }));
+        expect([scrollWidth, scrollHeight], at).toEqual([width, height]);
+        // The text of a field lies over the 1 px border of its box on purpose.
+        expect(await main.evaluate((el) => [...el.querySelectorAll("div:not([data-slot=input])")].every((part) => part.scrollWidth <= part.clientWidth)), `${at}: nothing scrolls sideways`).toBe(true);
+      }
+    }
+  });
+});

@@ -1,0 +1,2833 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "moot",
+    "version": "0.1.0"
+  },
+  "servers": [
+    {
+      "url": "/"
+    }
+  ],
+  "security": [
+    {
+      "token": []
+    },
+    {
+      "session": []
+    }
+  ],
+  "paths": {
+    "/api/v1/server.info": {
+      "post": {
+        "operationId": "server.info",
+        "summary": "Name, version and whether setup is needed.",
+        "tags": [
+          "server"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Nothing"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServerInfo"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Not done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/v1/setup.complete": {
+      "post": {
+        "operationId": "setup.complete",
+        "summary": "Names the workspace and makes its first owner.",
+        "tags": [
+          "setup"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompleteSetup"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Me"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Not done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/v1/auth.login": {
+      "post": {
+        "operationId": "auth.login",
+        "summary": "Signs a browser in.",
+        "tags": [
+          "auth"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Login"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Me"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Not done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/v1/auth.logout": {
+      "post": {
+        "operationId": "auth.logout",
+        "summary": "Signs this browser out.",
+        "tags": [
+          "auth"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Nothing"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Nothing"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Not done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/client.boot": {
+      "post": {
+        "operationId": "client.boot",
+        "summary": "Who you are, everyone, and your channels, as they are at one moment.",
+        "tags": [
+          "client"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Nothing"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Boot"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Not done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workspace.update": {
+      "post": {
+        "operationId": "workspace.update",
+        "summary": "Gives the workspace another name.",
+        "tags": [
+          "workspace"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateWorkspace"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Workspace"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Not done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/user.list": {
+      "post": {
+        "operationId": "user.list",
+        "summary": "Everyone who has or had an account, bots too.",
+        "tags": [
+          "user"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ListUsers"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserList"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Not done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/user.show": {
+      "post": {
+        "operationId": "user.show",
+        "summary": "One person or bot.",
+        "tags": [
+          "user"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShowUser"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/User"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Not done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/channel.create": {
+      "post": {
+        "operationId": "channel.create",
+        "summary": "Makes a channel, with you in it.",
+        "tags": [
+          "channel"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateChannel"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Channel"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Not done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/channel.list": {
+      "post": {
+        "operationId": "channel.list",
+        "summary": "Every public channel, and the private ones you are in.",
+        "tags": [
+          "channel"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ListChannels"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChannelList"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Not done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/channel.show": {
+      "post": {
+        "operationId": "channel.show",
+        "summary": "One channel.",
+        "tags": [
+          "channel"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OneChannel"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Channel"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Not done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/channel.update": {
+      "post": {
+        "operationId": "channel.update",
+        "summary": "Changes the name of a channel, or its topic.",
+        "tags": [
+          "channel"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateChannel"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Channel"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Not done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/channel.archive": {
+      "post": {
+        "operationId": "channel.archive",
+        "summary": "Closes a channel: nobody can write in it, and everyone who could read it still can.",
+        "tags": [
+          "channel"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OneChannel"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Channel"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Not done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/channel.unarchive": {
+      "post": {
+        "operationId": "channel.unarchive",
+        "summary": "Opens an archived channel again.",
+        "tags": [
+          "channel"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OneChannel"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Channel"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Not done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/channel.join": {
+      "post": {
+        "operationId": "channel.join",
+        "summary": "Puts you in a public channel.",
+        "tags": [
+          "channel"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OneChannel"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Channel"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Not done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/channel.leave": {
+      "post": {
+        "operationId": "channel.leave",
+        "summary": "Takes you out of a channel.",
+        "tags": [
+          "channel"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OneChannel"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Nothing"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Not done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/channel.members": {
+      "post": {
+        "operationId": "channel.members",
+        "summary": "Who is in a channel.",
+        "tags": [
+          "channel"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ListMembers"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberList"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Not done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/message.send": {
+      "post": {
+        "operationId": "message.send",
+        "summary": "Writes a message in a channel that you are in.",
+        "tags": [
+          "message"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendMessage"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Not done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/message.list": {
+      "post": {
+        "operationId": "message.list",
+        "summary": "The newest messages of a channel, or those around, before or after one of them.",
+        "tags": [
+          "message"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ListMessages"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessagePage"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Not done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/message.show": {
+      "post": {
+        "operationId": "message.show",
+        "summary": "One message.",
+        "tags": [
+          "message"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OneMessage"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Not done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/invite.create": {
+      "post": {
+        "operationId": "invite.create",
+        "summary": "Makes a link that lets people in.",
+        "tags": [
+          "invite"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateInvite"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewInvite"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Not done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/invite.list": {
+      "post": {
+        "operationId": "invite.list",
+        "summary": "The invites that still work: yours, or everyone's when you are an admin.",
+        "tags": [
+          "invite"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Nothing"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InviteList"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Not done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/invite.revoke": {
+      "post": {
+        "operationId": "invite.revoke",
+        "summary": "Cancels an invite: nobody can join with it any more.",
+        "tags": [
+          "invite"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RevokeInvite"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Nothing"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Not done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/invite.show": {
+      "post": {
+        "operationId": "invite.show",
+        "summary": "What an invite link is for.",
+        "tags": [
+          "invite"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShowInvite"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InviteShown"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Not done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/v1/invite.accept": {
+      "post": {
+        "operationId": "invite.accept",
+        "summary": "Makes an account with an invite link, and signs this browser in to it.",
+        "tags": [
+          "invite"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptInvite"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Me"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Not done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Nothing": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "An input or an output without fields."
+      },
+      "CompleteSetup": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "What stands behind `#` in the setup link"
+          },
+          "workspace_name": {
+            "type": "string"
+          },
+          "handle": {
+            "type": "string",
+            "description": "What people type after @ to mention you"
+          },
+          "name": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "workspace_name",
+          "handle",
+          "name",
+          "password"
+        ]
+      },
+      "Login": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "handle": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "handle",
+          "password"
+        ]
+      },
+      "UpdateWorkspace": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The new name"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "ListUsers": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "format": "uint32",
+            "minimum": 0,
+            "description": "How many at once, 1000 at most",
+            "default": 200
+          },
+          "cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The next_cursor of the page before"
+          }
+        }
+      },
+      "ShowUser": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "user": {
+            "$ref": "#/components/schemas/UserRef",
+            "description": "A handle, or an id"
+          }
+        },
+        "required": [
+          "user"
+        ]
+      },
+      "UserRef": {
+        "anyOf": [
+          {
+            "type": "integer",
+            "format": "int64"
+          },
+          {
+            "type": "string"
+          }
+        ],
+        "description": "A person's or a bot's id, or their handle."
+      },
+      "CreateChannel": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Letters, numbers, dashes and underscores"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/NewChannelKind",
+            "description": "Whether everyone can find and read it, or only the people in it"
+          },
+          "topic": {
+            "type": "string",
+            "description": "What it is for",
+            "default": ""
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "NewChannelKind": {
+        "type": "string",
+        "enum": [
+          "public",
+          "private"
+        ],
+        "description": "Who can read a new channel: everyone, or only the people in it."
+      },
+      "ListChannels": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "archived": {
+            "type": "boolean",
+            "description": "Also the archived ones",
+            "default": false
+          },
+          "limit": {
+            "type": "integer",
+            "format": "uint32",
+            "minimum": 0,
+            "description": "How many at once, 1000 at most",
+            "default": 200
+          },
+          "cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The next_cursor of the page before"
+          }
+        }
+      },
+      "OneChannel": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "channel": {
+            "$ref": "#/components/schemas/ChannelRef",
+            "description": "The channel's name, or its id"
+          }
+        },
+        "required": [
+          "channel"
+        ],
+        "description": "For what needs nothing but the channel."
+      },
+      "ChannelRef": {
+        "anyOf": [
+          {
+            "type": "integer",
+            "format": "int64"
+          },
+          {
+            "type": "string"
+          }
+        ],
+        "description": "A channel's id, or its name."
+      },
+      "UpdateChannel": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "channel": {
+            "$ref": "#/components/schemas/ChannelRef",
+            "description": "The channel's name, or its id"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The new name"
+          },
+          "topic": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What it is for. An empty one takes the topic away"
+          }
+        },
+        "required": [
+          "channel"
+        ]
+      },
+      "ListMembers": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "channel": {
+            "$ref": "#/components/schemas/ChannelRef",
+            "description": "The channel's name, or its id"
+          },
+          "limit": {
+            "type": "integer",
+            "format": "uint32",
+            "minimum": 0,
+            "description": "How many at once, 1000 at most",
+            "default": 200
+          },
+          "cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The next_cursor of the page before"
+          }
+        },
+        "required": [
+          "channel"
+        ]
+      },
+      "SendMessage": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "channel": {
+            "$ref": "#/components/schemas/ChannelRef",
+            "description": "The channel's name, or its id"
+          },
+          "text": {
+            "type": "string",
+            "description": "What it says, in Markdown",
+            "default": ""
+          },
+          "nonce": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Any text of your own, up to 64 characters. The same one again sends nothing, and answers with the first message"
+          }
+        },
+        "required": [
+          "channel"
+        ]
+      },
+      "ListMessages": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "channel": {
+            "$ref": "#/components/schemas/ChannelRef",
+            "description": "The channel's name, or its id"
+          },
+          "before": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "A message's id: the newest ones before it"
+          },
+          "after": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "A message's id: the oldest ones after it"
+          },
+          "around": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "A message's id: that one, with those before and after it"
+          },
+          "limit": {
+            "type": "integer",
+            "format": "uint32",
+            "minimum": 0,
+            "description": "How many at once, 200 at most",
+            "default": 50
+          }
+        },
+        "required": [
+          "channel"
+        ]
+      },
+      "OneMessage": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "message_id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Its id"
+          }
+        },
+        "required": [
+          "message_id"
+        ],
+        "description": "For what needs nothing but the message."
+      },
+      "CreateInvite": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "days": {
+            "type": "integer",
+            "format": "uint32",
+            "minimum": 0,
+            "description": "How many days it works, 30 at most",
+            "default": 7
+          },
+          "max_uses": {
+            "type": "integer",
+            "format": "uint32",
+            "minimum": 0,
+            "description": "How many people can use it, 100 at most",
+            "default": 10
+          }
+        }
+      },
+      "RevokeInvite": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "invite_id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Its id, from the list"
+          }
+        },
+        "required": [
+          "invite_id"
+        ]
+      },
+      "ShowInvite": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "What stands behind `#` in the invite link"
+          }
+        },
+        "required": [
+          "token"
+        ]
+      },
+      "AcceptInvite": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "What stands behind `#` in the invite link"
+          },
+          "handle": {
+            "type": "string",
+            "description": "What people type after @ to mention you"
+          },
+          "name": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "handle",
+          "name",
+          "password"
+        ]
+      },
+      "ErrorBody": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/ApiError"
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "description": "The body of every answer that is not a 200."
+      },
+      "ApiError": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/ErrorCode"
+          },
+          "message": {
+            "type": "string",
+            "description": "One plain sentence that a person can act on."
+          },
+          "field": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The input at fault."
+          },
+          "retry_after": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "uint32",
+            "minimum": 0,
+            "description": "Whole seconds to wait, for `rate_limited` only."
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "field",
+          "retry_after"
+        ]
+      },
+      "ErrorCode": {
+        "type": "string",
+        "enum": [
+          "invalid",
+          "unauthorized",
+          "forbidden",
+          "not_found",
+          "conflict",
+          "gone",
+          "too_large",
+          "rate_limited",
+          "internal",
+          "unavailable"
+        ],
+        "description": "What went wrong. The list is closed."
+      },
+      "Event": {
+        "type": "object",
+        "properties": {
+          "seq": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The place to resume from. Not on `reset`."
+          },
+          "at": {
+            "type": "integer",
+            "format": "unix-ms",
+            "description": "Unix milliseconds, UTC."
+          }
+        },
+        "required": [
+          "at"
+        ],
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "workspace.updated"
+              },
+              "data": {
+                "type": "object",
+                "properties": {
+                  "workspace": {
+                    "$ref": "#/components/schemas/Workspace"
+                  }
+                },
+                "required": [
+                  "workspace"
+                ]
+              }
+            },
+            "required": [
+              "type",
+              "data"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "user.created"
+              },
+              "data": {
+                "type": "object",
+                "properties": {
+                  "user": {
+                    "$ref": "#/components/schemas/User"
+                  }
+                },
+                "required": [
+                  "user"
+                ]
+              }
+            },
+            "required": [
+              "type",
+              "data"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "message.created"
+              },
+              "data": {
+                "type": "object",
+                "properties": {
+                  "message": {
+                    "$ref": "#/components/schemas/Message"
+                  },
+                  "thread": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/ThreadState"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "message",
+                  "thread"
+                ]
+              }
+            },
+            "required": [
+              "type",
+              "data"
+            ],
+            "description": "`thread` is there when it is a reply: what the thread is now."
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "channel.created"
+              },
+              "data": {
+                "type": "object",
+                "properties": {
+                  "channel": {
+                    "$ref": "#/components/schemas/Channel"
+                  }
+                },
+                "required": [
+                  "channel"
+                ]
+              }
+            },
+            "required": [
+              "type",
+              "data"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "channel.updated"
+              },
+              "data": {
+                "type": "object",
+                "properties": {
+                  "channel": {
+                    "$ref": "#/components/schemas/Channel"
+                  }
+                },
+                "required": [
+                  "channel"
+                ]
+              }
+            },
+            "required": [
+              "type",
+              "data"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "channel.archived"
+              },
+              "data": {
+                "type": "object",
+                "properties": {
+                  "channel": {
+                    "$ref": "#/components/schemas/Channel"
+                  }
+                },
+                "required": [
+                  "channel"
+                ]
+              }
+            },
+            "required": [
+              "type",
+              "data"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "channel.unarchived"
+              },
+              "data": {
+                "type": "object",
+                "properties": {
+                  "channel": {
+                    "$ref": "#/components/schemas/Channel"
+                  }
+                },
+                "required": [
+                  "channel"
+                ]
+              }
+            },
+            "required": [
+              "type",
+              "data"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "member.joined"
+              },
+              "data": {
+                "type": "object",
+                "properties": {
+                  "channel": {
+                    "$ref": "#/components/schemas/Channel"
+                  },
+                  "user_id": {
+                    "type": "integer",
+                    "format": "int64"
+                  },
+                  "by_id": {
+                    "type": "integer",
+                    "format": "int64"
+                  }
+                },
+                "required": [
+                  "channel",
+                  "user_id",
+                  "by_id"
+                ]
+              }
+            },
+            "required": [
+              "type",
+              "data"
+            ],
+            "description": "`by_id` is who did it: the person who joined, or who added them."
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "member.left"
+              },
+              "data": {
+                "type": "object",
+                "properties": {
+                  "channel": {
+                    "$ref": "#/components/schemas/Channel"
+                  },
+                  "user_id": {
+                    "type": "integer",
+                    "format": "int64"
+                  },
+                  "by_id": {
+                    "type": "integer",
+                    "format": "int64"
+                  }
+                },
+                "required": [
+                  "channel",
+                  "user_id",
+                  "by_id"
+                ]
+              }
+            },
+            "required": [
+              "type",
+              "data"
+            ],
+            "description": "`by_id` is who did it: the person who left, or who took them out."
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "read.updated"
+              },
+              "data": {
+                "type": "object",
+                "properties": {
+                  "membership": {
+                    "$ref": "#/components/schemas/Membership"
+                  }
+                },
+                "required": [
+                  "membership"
+                ]
+              }
+            },
+            "required": [
+              "type",
+              "data"
+            ],
+            "description": "Your own place in a channel."
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "ping"
+              },
+              "data": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "version"
+                ]
+              }
+            },
+            "required": [
+              "type",
+              "data"
+            ],
+            "description": "Everything up to `seq` has been sent. Never stored."
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "reset"
+              },
+              "data": {
+                "type": "object"
+              }
+            },
+            "required": [
+              "type",
+              "data"
+            ],
+            "description": "Call `client.boot` again. Never stored."
+          }
+        ],
+        "description": "One frame of `GET /api/v1/events`."
+      },
+      "Workspace": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "general_id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The channel where everyone starts."
+          },
+          "created_at": {
+            "type": "integer",
+            "format": "unix-ms",
+            "description": "Unix milliseconds, UTC."
+          }
+        },
+        "required": [
+          "name",
+          "general_id",
+          "created_at"
+        ]
+      },
+      "User": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/UserKind"
+          },
+          "handle": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          },
+          "status": {
+            "type": "string",
+            "description": "Empty when it is not set."
+          },
+          "avatar_url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "From the server's root: `/files/12/anna.png`."
+          },
+          "created_at": {
+            "type": "integer",
+            "format": "unix-ms",
+            "description": "Unix milliseconds, UTC."
+          },
+          "deactivated_at": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "unix-ms",
+            "description": "Set: they cannot sign in and are not offered for mentions. Their messages stay."
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "handle",
+          "name",
+          "role",
+          "status",
+          "avatar_url",
+          "created_at",
+          "deactivated_at"
+        ],
+        "description": "A person or a bot, as everyone sees them."
+      },
+      "UserKind": {
+        "type": "string",
+        "enum": [
+          "human",
+          "bot"
+        ]
+      },
+      "Role": {
+        "type": "string",
+        "enum": [
+          "owner",
+          "admin",
+          "member"
+        ]
+      },
+      "Message": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Also the order of messages."
+          },
+          "channel_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "user_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "text": {
+            "type": "string",
+            "description": "Markdown. Empty when it was deleted, or when it is only files."
+          },
+          "thread_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The root message, when this is a reply."
+          },
+          "nonce": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What the sender gave, to know its own message by."
+          },
+          "created_at": {
+            "type": "integer",
+            "format": "unix-ms",
+            "description": "Unix milliseconds, UTC."
+          },
+          "edited_at": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "unix-ms",
+            "description": "Unix milliseconds, UTC."
+          },
+          "deleted_at": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "unix-ms",
+            "description": "Set: it shows only because it has replies."
+          },
+          "reply_count": {
+            "type": "integer",
+            "format": "uint32",
+            "minimum": 0,
+            "description": "The replies that are not deleted."
+          },
+          "last_reply_at": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "unix-ms",
+            "description": "Unix milliseconds, UTC."
+          },
+          "reply_user_ids": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "Up to 3 people who replied, latest first."
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/File"
+            },
+            "description": "In the order they were uploaded."
+          },
+          "reactions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Reaction"
+            },
+            "description": "In the order each emoji was first used."
+          },
+          "mentions": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "Members named in the text, `@channel` written out."
+          },
+          "notifies": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "Everyone this message is for."
+          }
+        },
+        "required": [
+          "id",
+          "channel_id",
+          "user_id",
+          "text",
+          "thread_id",
+          "nonce",
+          "created_at",
+          "edited_at",
+          "deleted_at",
+          "reply_count",
+          "last_reply_at",
+          "reply_user_ids",
+          "files",
+          "reactions",
+          "mentions",
+          "notifies"
+        ]
+      },
+      "File": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "user_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "message_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "`null` until it is sent."
+          },
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "size": {
+            "type": "integer",
+            "format": "uint64",
+            "minimum": 0,
+            "description": "In bytes."
+          },
+          "width": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "uint32",
+            "minimum": 0,
+            "description": "Of an image, as it is shown."
+          },
+          "height": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "uint32",
+            "minimum": 0
+          },
+          "url": {
+            "type": "string",
+            "description": "From the server's root: `/files/12/plan.pdf`."
+          },
+          "created_at": {
+            "type": "integer",
+            "format": "unix-ms",
+            "description": "Unix milliseconds, UTC."
+          }
+        },
+        "required": [
+          "id",
+          "user_id",
+          "message_id",
+          "name",
+          "type",
+          "size",
+          "width",
+          "height",
+          "url",
+          "created_at"
+        ]
+      },
+      "Reaction": {
+        "type": "object",
+        "properties": {
+          "emoji": {
+            "type": "string"
+          },
+          "user_ids": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "In the order they reacted."
+          }
+        },
+        "required": [
+          "emoji",
+          "user_ids"
+        ]
+      },
+      "ThreadState": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The root message."
+          },
+          "reply_count": {
+            "type": "integer",
+            "format": "uint32",
+            "minimum": 0
+          },
+          "last_reply_at": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "unix-ms",
+            "description": "Unix milliseconds, UTC."
+          },
+          "reply_user_ids": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "Up to 3 people who replied, latest first."
+          }
+        },
+        "required": [
+          "id",
+          "reply_count",
+          "last_reply_at",
+          "reply_user_ids"
+        ],
+        "description": "What a root message shows of its thread."
+      },
+      "Channel": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ChannelKind"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Without `#`. `null` for a direct message."
+          },
+          "topic": {
+            "type": "string"
+          },
+          "created_by": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "created_at": {
+            "type": "integer",
+            "format": "unix-ms",
+            "description": "Unix milliseconds, UTC."
+          },
+          "archived_at": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "unix-ms",
+            "description": "Unix milliseconds, UTC."
+          },
+          "member_count": {
+            "type": "integer",
+            "format": "uint32",
+            "minimum": 0,
+            "description": "People and bots, not the deactivated."
+          },
+          "member_ids": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "For a direct message only: sorted, you included."
+          },
+          "last_message_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The newest message, replies included. `null` when there is none."
+          },
+          "last_message_at": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "unix-ms",
+            "description": "Unix milliseconds, UTC."
+          },
+          "me": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Membership"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Left out in events, and when you are not a member."
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "name",
+          "topic",
+          "created_by",
+          "created_at",
+          "archived_at",
+          "member_count",
+          "member_ids",
+          "last_message_id",
+          "last_message_at"
+        ]
+      },
+      "ChannelKind": {
+        "type": "string",
+        "enum": [
+          "public",
+          "private",
+          "dm"
+        ]
+      },
+      "Membership": {
+        "type": "object",
+        "properties": {
+          "channel_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "last_read_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "notify": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Notify"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`null`: the level of `Me`."
+          },
+          "unread_count": {
+            "type": "integer",
+            "format": "uint32",
+            "minimum": 0,
+            "description": "100 means \"100 or more\"."
+          },
+          "mention_count": {
+            "type": "integer",
+            "format": "uint32",
+            "minimum": 0,
+            "description": "100 means \"100 or more\"."
+          },
+          "unread_thread_ids": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "Roots of the threads with replies in `mention_count`."
+          },
+          "counted_to": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The channel's newest message when these counts were made; 0 when there was none."
+          }
+        },
+        "required": [
+          "channel_id",
+          "last_read_id",
+          "notify",
+          "unread_count",
+          "mention_count",
+          "unread_thread_ids",
+          "counted_to"
+        ],
+        "description": "Your own place in a channel. Nobody sees another person's."
+      },
+      "Notify": {
+        "type": "string",
+        "enum": [
+          "all",
+          "mentions",
+          "none"
+        ],
+        "description": "Which messages somebody hears of."
+      },
+      "ServerInfo": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The workspace's name. `null` until it is set up."
+          },
+          "version": {
+            "type": "string"
+          },
+          "needs_setup": {
+            "type": "boolean",
+            "description": "Whether nobody has an account yet: the setup link makes the first one."
+          },
+          "min_password": {
+            "type": "integer",
+            "format": "uint32",
+            "minimum": 0,
+            "description": "How many characters a new password must have."
+          }
+        },
+        "required": [
+          "name",
+          "version",
+          "needs_setup",
+          "min_password"
+        ]
+      },
+      "Me": {
+        "type": "object",
+        "properties": {
+          "user": {
+            "$ref": "#/components/schemas/User"
+          },
+          "notify": {
+            "$ref": "#/components/schemas/Notify",
+            "description": "The level for channels without their own."
+          }
+        },
+        "required": [
+          "user",
+          "notify"
+        ]
+      },
+      "Boot": {
+        "type": "object",
+        "properties": {
+          "me": {
+            "$ref": "#/components/schemas/Me"
+          },
+          "workspace": {
+            "$ref": "#/components/schemas/Workspace"
+          },
+          "users": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/User"
+            },
+            "description": "Everyone, the deactivated too."
+          },
+          "channels": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Channel"
+            },
+            "description": "Yours, archived ones and direct messages too, each with `me`."
+          },
+          "active_user_ids": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "Every other person is away. Bots have no presence."
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Open the event stream with `since` = this."
+          },
+          "version": {
+            "type": "string",
+            "description": "The server's."
+          },
+          "max_message": {
+            "type": "integer",
+            "format": "uint32",
+            "minimum": 0,
+            "description": "The most characters in a message."
+          },
+          "max_upload": {
+            "type": "integer",
+            "format": "uint64",
+            "minimum": 0,
+            "description": "The most bytes in a file."
+          }
+        },
+        "required": [
+          "me",
+          "workspace",
+          "users",
+          "channels",
+          "active_user_ids",
+          "seq",
+          "version",
+          "max_message",
+          "max_upload"
+        ],
+        "description": "All that a client starts with, as it was at one moment."
+      },
+      "UserList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/User"
+            }
+          },
+          "count": {
+            "type": "integer",
+            "format": "uint32",
+            "minimum": 0,
+            "description": "The length of `items`."
+          },
+          "limit": {
+            "type": "integer",
+            "format": "uint32",
+            "minimum": 0,
+            "description": "The most there could be."
+          },
+          "truncated": {
+            "type": "boolean",
+            "description": "Whether more exist."
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Send it back as `cursor` for the next page. `null` on the last one."
+          }
+        },
+        "required": [
+          "items",
+          "count",
+          "limit",
+          "truncated",
+          "next_cursor"
+        ]
+      },
+      "ChannelList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Channel"
+            }
+          },
+          "count": {
+            "type": "integer",
+            "format": "uint32",
+            "minimum": 0,
+            "description": "The length of `items`."
+          },
+          "limit": {
+            "type": "integer",
+            "format": "uint32",
+            "minimum": 0,
+            "description": "The most there could be."
+          },
+          "truncated": {
+            "type": "boolean",
+            "description": "Whether more exist."
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Send it back as `cursor` for the next page. `null` on the last one."
+          }
+        },
+        "required": [
+          "items",
+          "count",
+          "limit",
+          "truncated",
+          "next_cursor"
+        ]
+      },
+      "MemberList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Member"
+            }
+          },
+          "count": {
+            "type": "integer",
+            "format": "uint32",
+            "minimum": 0,
+            "description": "The length of `items`."
+          },
+          "limit": {
+            "type": "integer",
+            "format": "uint32",
+            "minimum": 0,
+            "description": "The most there could be."
+          },
+          "truncated": {
+            "type": "boolean",
+            "description": "Whether more exist."
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Send it back as `cursor` for the next page. `null` on the last one."
+          }
+        },
+        "required": [
+          "items",
+          "count",
+          "limit",
+          "truncated",
+          "next_cursor"
+        ]
+      },
+      "Member": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "joined_at": {
+            "type": "integer",
+            "format": "unix-ms",
+            "description": "Unix milliseconds, UTC."
+          }
+        },
+        "required": [
+          "user_id",
+          "joined_at"
+        ],
+        "description": "Somebody in a channel, as the others see it."
+      },
+      "MessagePage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Message"
+            }
+          },
+          "count": {
+            "type": "integer",
+            "format": "uint32",
+            "minimum": 0,
+            "description": "The length of `items`."
+          },
+          "limit": {
+            "type": "integer",
+            "format": "uint32",
+            "minimum": 0,
+            "description": "The most there could be."
+          },
+          "truncated": {
+            "type": "boolean",
+            "description": "Whether more exist, before or after these."
+          },
+          "has_older": {
+            "type": "boolean"
+          },
+          "has_newer": {
+            "type": "boolean"
+          },
+          "root": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Message"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The message that a thread hangs on. `null` for a channel."
+          }
+        },
+        "required": [
+          "items",
+          "count",
+          "limit",
+          "truncated",
+          "has_older",
+          "has_newer",
+          "root"
+        ],
+        "description": "A part of a conversation, oldest first."
+      },
+      "NewInvite": {
+        "type": "object",
+        "properties": {
+          "invite": {
+            "$ref": "#/components/schemas/Invite"
+          },
+          "url": {
+            "type": "string",
+            "description": "The link to send. It is told only here."
+          }
+        },
+        "required": [
+          "invite",
+          "url"
+        ]
+      },
+      "Invite": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "created_by": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "created_at": {
+            "type": "integer",
+            "format": "unix-ms",
+            "description": "Unix milliseconds, UTC."
+          },
+          "expires_at": {
+            "type": "integer",
+            "format": "unix-ms",
+            "description": "Unix milliseconds, UTC."
+          },
+          "max_uses": {
+            "type": "integer",
+            "format": "uint32",
+            "minimum": 0
+          },
+          "uses": {
+            "type": "integer",
+            "format": "uint32",
+            "minimum": 0,
+            "description": "How many have joined with it."
+          }
+        },
+        "required": [
+          "id",
+          "created_by",
+          "created_at",
+          "expires_at",
+          "max_uses",
+          "uses"
+        ],
+        "description": "A link that lets people in. The link itself is told only once, to whoever makes it."
+      },
+      "InviteList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Invite"
+            }
+          },
+          "count": {
+            "type": "integer",
+            "format": "uint32",
+            "minimum": 0,
+            "description": "The length of `items`."
+          },
+          "limit": {
+            "type": "integer",
+            "format": "uint32",
+            "minimum": 0,
+            "description": "The most there could be."
+          },
+          "truncated": {
+            "type": "boolean",
+            "description": "Whether more exist."
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Send it back as `cursor` for the next page. `null` on the last one."
+          }
+        },
+        "required": [
+          "items",
+          "count",
+          "limit",
+          "truncated",
+          "next_cursor"
+        ]
+      },
+      "InviteShown": {
+        "type": "object",
+        "properties": {
+          "workspace_name": {
+            "type": "string"
+          },
+          "invited_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The name of the person who made it."
+          },
+          "expires_at": {
+            "type": "integer",
+            "format": "unix-ms",
+            "description": "Unix milliseconds, UTC."
+          }
+        },
+        "required": [
+          "workspace_name",
+          "invited_by",
+          "expires_at"
+        ],
+        "description": "What an invite link is for, as whoever has the link sees it."
+      }
+    },
+    "securitySchemes": {
+      "token": {
+        "type": "http",
+        "scheme": "bearer"
+      },
+      "session": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "moot_session"
+      }
+    }
+  }
+}

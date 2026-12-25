@@ -1,0 +1,143 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { type MouseEvent, useEffect, useId, useRef, useState } from "react";
+import { Navigate, useLocation, useNavigate, useOutlet, useParams } from "react-router";
+import type { Boot } from "@/api/events";
+import { isAdmin, useBoot } from "@/app/boot";
+import { Page, useLeave } from "@/app/Page";
+import { BEHIND } from "@/app/RightPane";
+import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Icon } from "@/components/ui/icon";
+import { Tooltip } from "@/components/ui/tooltip";
+import { useChannelForm } from "@/features/channels/ChannelForm";
+import { ChannelMenu } from "@/features/channels/ChannelMenu";
+import { useInvite } from "@/features/invites/InvitePeople";
+import { usePhone } from "@/lib/phone";
+import { bringBack, type Channel as Of, channelIcon, join, people as peopleOf, setLast, useChannel } from "./channels";
+import { ConversationSkeleton } from "./ConversationSkeleton";
+import { CantLoad, Messages } from "./Messages";
+
+const BACK = { label: "Back to your conversations", to: "/" };
+
+/** `/c/<channel>`: the id, or the name, which gives way to the id. What the address has after that is in the right pane. */
+export function Conversation() {
+  const boot = useBoot(), { channel: at } = useParams(), { pathname, search } = useLocation();
+  const { channel, ...list } = useChannel(at), mine = channel?.me ? channel.id : undefined;
+  useEffect(() => { if (mine !== undefined) setLast(mine); }, [mine]);
+
+  if (!channel) return <Missing key={at} {...list} />;
+  if (String(channel.id) !== at) return <Navigate to={{ pathname: pathname.replace(/^\/c\/[^/]+/, `/c/${channel.id}`), search }} replace />;
+  return <Channel key={channel.id} channel={channel} boot={boot} />;
+}
+
+function Channel({ channel, boot }: { channel: Of; boot: Boot }) {
+  const { name, topic, member_count: count } = channel, icon = channelIcon(channel), to = `/c/${channel.id}`;
+  const { invite, dialog } = useInvite(), { ask: edit, dialog: editor } = useChannelForm(channel);
+  const navigate = useNavigate(), phone = usePhone(), pane = useOutlet(boot), open = pane !== null, close = useLeave(to);
+
+  // What opened the pane has the focus again when it closes.
+  const opener = useRef<HTMLButtonElement>(null), was = useRef(open);
+  useEffect(() => {
+    if (was.current && !open) opener.current?.focus();
+    was.current = open;
+  }, [open]);
+
+  const people = peopleOf(channel), menu = <ChannelMenu channel={channel} boot={boot} onEdit={edit} onInvite={invite} />;
+  const toPeople = { ref: opener, variant: "ghost", "aria-expanded": open, onClick: () => open ? close() : navigate(`${to}/people`, { state: { from: to } }) } as const;
+  return (
+    <div className="relative flex min-h-0 flex-1">
+      <Page
+        fill
+        title={`#${name}`}
+        back={BACK}
+        className={open ? BEHIND : undefined}
+        header={phone ? (
+          // All of it is the way to the people.
+          <div className="-mr-3 flex min-w-0 flex-1 items-center justify-between">
+            <h1 className="flex min-w-0">
+              <Button aria-label={`${name}, ${people}`} className="min-w-0 shrink justify-start gap-2 text-title font-semibold max-sm:pr-2 max-sm:pl-0" {...toPeople}>
+                <Icon name={icon} className="text-muted-foreground max-sm:size-5" />
+                <span className="truncate">{name}</span>
+              </Button>
+            </h1>
+            {menu}
+          </div>
+        ) : (
+          <div className="-mr-2 flex min-w-0 flex-1 items-center gap-2">
+            <Icon name={icon} className="text-muted-foreground" />
+            <h1 title={name ?? undefined} className="truncate text-title">{name}</h1>
+            {topic && <p title={topic} className="ml-1 min-w-12 flex-1 truncate text-xs text-muted-foreground">{topic}</p>}
+            <Tooltip text="People">
+              <Button icon="users" aria-label={people} className="ml-auto px-2 text-muted-foreground tabular-nums aria-expanded:bg-accent" {...toPeople}>{count}</Button>
+            </Tooltip>
+            {menu}
+          </div>
+        )}
+      >
+        <Messages channel={channel} boot={boot} top={<Top channel={channel} boot={boot} onEdit={edit} onInvite={invite} />} />
+        <Closed channel={channel} boot={boot} />
+      </Page>
+      {pane}
+      {dialog}
+      {editor}
+    </div>
+  );
+}
+
+type TopProps = { channel: Of; boot: Boot; onEdit: (event: MouseEvent) => void; onInvite: (event: MouseEvent) => void };
+
+/** Above the first message: what the channel is, and what one can do with it. */
+function Top({ channel, boot, onEdit, onInvite }: TopProps) {
+  const { id, name, topic, me, archived_at } = channel, title = useId();
+  return (
+    // A group: its buttons are also in the sidebar and in the pane.
+    <div role="group" aria-labelledby={title} className="px-(--gutter) pt-4 pb-2">
+      <span className="grid size-12 place-items-center rounded-full bg-accent text-muted-foreground"><Icon name={channelIcon(channel)} size={24} /></span>
+      <h2 id={title} className="mt-3 text-hero wrap-anywhere">#{name}</h2>
+      <p className="mt-1 max-w-170 text-base wrap-anywhere">This is the start of #{name}.</p>
+      {topic && <p className="mt-1 max-w-170 text-sm wrap-anywhere text-muted-foreground">{topic}</p>}
+      {me && archived_at === null && (
+        <div className="mt-4 flex gap-2">
+          {id === boot.workspace.general_id && <Button variant="primary" onClick={onInvite}>Invite people</Button>}
+          <Button onClick={onEdit}>Edit channel</Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** In place of the composer, where one cannot write: why, and what to do about it. */
+function Closed({ channel, boot }: { channel: Of; boot: Boot }) {
+  const qc = useQueryClient(), [sending, setSending] = useState(false), { id, name, me, archived_at } = channel;
+  if (me && archived_at === null) return null;
+  const press = (run: () => Promise<void>) => async (event: MouseEvent) => {
+    event.currentTarget.closest("main")?.focus(); // the button goes, and the focus would go with it
+    setSending(true);
+    await run();
+    setSending(false);
+  };
+  return (
+    <div className="mx-(--gutter) mb-4 flex min-h-13 items-center justify-between gap-4 rounded-lg border bg-card py-2 pr-2 pl-4 text-sm">
+      <p className="min-w-0 text-balance wrap-anywhere">{archived_at === null ? `You’re looking at #${name}.` : "This channel is archived. Nobody can write here."}</p>
+      {archived_at === null ? <Button variant="primary" onClick={press(() => join(qc, channel))}>Join channel</Button>
+        : isAdmin(boot) && <Button loading={sending} onClick={press(() => bringBack(qc, id))}>Bring it back</Button>}
+    </div>
+  );
+}
+
+/** An address without a channel, until the list is there or for good. The list is read again with each change: what was found missing stays so meanwhile. */
+function Missing({ loading, failed, again }: { loading: boolean; failed: boolean; again: () => void }) {
+  const [sure, setSure] = useState(false), none = sure || !(loading || failed);
+  if (none && !sure) setSure(true);
+  return none ? <Nothing /> : loading ? <Page><ConversationSkeleton /></Page> : <Page><CantLoad as="h1" again={again} /></Page>;
+}
+
+/** One text for what does not exist and for what is not yours: nobody learns which it is. */
+function Nothing() {
+  const navigate = useNavigate(), title = "There’s nothing here for you";
+  return (
+    <Page title={title}>
+      <EmptyState as="h1" icon="comment" title={title} text="This conversation doesn’t exist, or you’re not in it." action={<Button onClick={() => navigate("/")}>Go to your messages</Button>} />
+    </Page>
+  );
+}

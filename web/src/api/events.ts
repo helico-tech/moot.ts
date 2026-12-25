@@ -1,0 +1,166 @@
+import type { QueryClient } from "@tanstack/react-query";
+import type { Schema } from "./client";
+import { lookAgain, patchLists, readAgain } from "./messages";
+
+export type Event = Schema<"Event">;
+export type Boot = Schema<"Boot">;
+
+/** Where the cache keeps the answer of client.boot. */
+export const BOOT = ["client.boot"] as const;
+/** And that of server.info. */
+export const INFO = ["server.info"] as const;
+/** And who is in a channel, with its id behind it. */
+export const MEMBERS = ["channel.members"] as const;
+/** And the public channels, to look for one that you are not in. */
+export const CHANNELS = ["channel.list"] as const;
+
+const SILENCE = 35_000; // the server sends a ping every 15 s
+const SETTLED = 30_000;
+
+/** 1, 2, 4, 8, 16, then 30 s, each times a random 0.5 to 1 so clients do not return together. */
+export const backoff = (tries: number, random = Math.random) => Math.min(30_000, 1000 * 2 ** tries) * (0.5 + random() / 2);
+
+type Handlers = {
+  event: (event: Event) => void;
+  /** Call client.boot, then connect again. */
+  reset: () => void;
+  /** `signed out` or `deactivated` */
+  signedOut: (reason: string) => void;
+};
+
+/** Opens the event stream after `since` and keeps it open, until what it returns is called. */
+export function connect(since: number, on: Handlers) {
+  let seq = since, tries = 0, openedAt = Infinity, heardAt = 0;
+  let socket: WebSocket | undefined, retry: ReturnType<typeof setTimeout> | undefined, silence: ReturnType<typeof setTimeout> | undefined;
+
+  const drop = () => {
+    clearTimeout(retry);
+    clearTimeout(silence);
+    const old = socket;
+    socket = undefined; // its handlers stop here: a late close must not open a second connection
+    old?.close();
+  };
+  const heard = () => {
+    heardAt = Date.now();
+    clearTimeout(silence);
+    silence = setTimeout(lost, SILENCE);
+  };
+  const lost = (wait?: number) => {
+    if (Date.now() - openedAt > SETTLED) tries = 0;
+    openedAt = Infinity;
+    drop();
+    retry = setTimeout(open, wait ?? backoff(tries++));
+  };
+  const open = () => {
+    drop();
+    const ws = (socket = new WebSocket(`/api/v1/events?since=${seq}`));
+    heard(); // a connection that never opens is lost after the same time
+    ws.onopen = () => { if (ws === socket) openedAt = Date.now(); };
+    ws.onmessage = (message) => {
+      if (ws !== socket) return;
+      heard();
+      const event = JSON.parse(message.data as string) as Event;
+      if (event.type === "reset") return restart();
+      if (event.type !== "ping" && (event.seq == null || event.seq > seq)) on.event(event); // else: applied before
+      seq = Math.max(seq, event.seq ?? 0);
+    };
+    ws.onclose = ({ code, reason }) => {
+      if (ws !== socket) return;
+      if (code === 4401) { stop(); on.signedOut(reason); }
+      else if (code === 4400) restart();
+      else lost(code === 4429 ? 30_000 : undefined);
+    };
+  };
+  const restart = () => { stop(); on.reset(); };
+
+  const online = () => { tries = 0; open(); }; // the old connection may be on the old network
+  const offline = () => lost();
+  const shown = () => { if (!document.hidden && (!socket || Date.now() - heardAt > SILENCE)) { tries = 0; open(); } };
+  window.addEventListener("online", online);
+  window.addEventListener("offline", offline);
+  document.addEventListener("visibilitychange", shown);
+  const stop = () => {
+    drop();
+    window.removeEventListener("online", online);
+    window.removeEventListener("offline", offline);
+    document.removeEventListener("visibilitychange", shown);
+  };
+  open();
+  return stop;
+}
+
+/** With this one in it: in place of the one with its id, or at the end. What an event leaves out, such as `me`, stays. */
+const put = <T extends { id: number }>(all: T[], one: T) =>
+  all.some(({ id }) => id === one.id) ? all.map((old) => (old.id === one.id ? { ...old, ...one } : old)) : [...all, one];
+
+/** One event on what the app started with. Pure, and the same event twice changes nothing the second time. */
+export function patchBoot(boot: Boot, event: Event): Boot {
+  switch (event.type) {
+    case "workspace.updated":
+      return { ...boot, workspace: event.data.workspace };
+    case "user.created":
+      return { ...boot, users: put(boot.users, event.data.user) };
+    case "channel.created":
+    case "channel.updated":
+    case "channel.archived":
+    case "channel.unarchived":
+    case "member.joined":
+    case "member.left": {
+      // Only your own channels are in there, and public ones that you have left since. Events say of every public one what happens to it.
+      const { data: { channel }, type } = event, known = boot.channels.some(({ id }) => id === channel.id);
+      const me = "user_id" in event.data && event.data.user_id === boot.me.user.id;
+      if (me && type === "member.left") {
+        // Nobody may still read the name of a private one here.
+        if (channel.kind !== "public") return { ...boot, channels: boot.channels.filter(({ id }) => id !== channel.id) };
+        return known ? { ...boot, channels: put(boot.channels, { ...channel, me: null }) } : boot;
+      }
+      return known || (me && type === "member.joined") ? { ...boot, channels: put(boot.channels, channel) } : boot;
+    }
+    case "message.created": {
+      const { channel_id, id, created_at } = event.data.message;
+      const older = (channel: Schema<"Channel">) => channel.id === channel_id && (channel.last_message_id ?? 0) < id;
+      return !boot.channels.some(older) ? boot : { ...boot, channels: boot.channels.map((channel) => (older(channel) ? { ...channel, last_message_id: id, last_message_at: created_at } : channel)) };
+    }
+    case "read.updated": {
+      const { membership } = event.data;
+      // An answer that was read later than this event can be there already: it has counted further.
+      const fits = ({ id, me }: Schema<"Channel">) => id === membership.channel_id && (me?.counted_to ?? 0) <= membership.counted_to;
+      return { ...boot, channels: boot.channels.map((channel) => (fits(channel) ? { ...channel, me: membership } : channel)) };
+    }
+    default:
+      return boot;
+  }
+}
+
+/** A channel as an answer has it, with your own place in it. For your own changes: their event says the same, before or after. */
+export const putChannel = (qc: QueryClient, channel: Schema<"Channel">) =>
+  qc.setQueryData<Boot>(BOOT, (boot) => {
+    if (!boot) return;
+    const { last_message_id = null, last_message_at = null } = boot.channels.find(({ id }) => id === channel.id) ?? {};
+    // An event can have told of a newer message since the server read this.
+    const newer = (last_message_id ?? 0) > (channel.last_message_id ?? 0) ? { last_message_id, last_message_at } : {};
+    return { ...boot, channels: put(boot.channels, { ...channel, ...newer }) };
+  });
+
+/** Every change of server data that somebody else can make goes through here. */
+export function applyEvent(qc: QueryClient, event: Event) {
+  qc.setQueryData<Boot>(BOOT, (boot) => boot && patchBoot(boot, event));
+  patchLists(qc, event);
+  if (event.type === "workspace.updated") {
+    const { name } = event.data.workspace;
+    qc.setQueryData<Schema<"ServerInfo">>(INFO, (info) => info && { ...info, name });
+  }
+  // Read again, and not written into it: a list that is on its way may have been read before this happened.
+  if (!("channel" in event.data)) return;
+  readAgain(qc, { queryKey: CHANNELS });
+  if (event.type === "member.joined" || event.type === "member.left") readAgain(qc, { queryKey: [...MEMBERS, event.data.channel.id] });
+  // From now on the events tell you of each message there, and not of those since you read the list.
+  if (event.type === "member.joined" && event.data.user_id === qc.getQueryData<Boot>(BOOT)?.me.user.id) lookAgain(qc, event.data.channel.id);
+}
+
+/** After a `reset` events can be missing. Boot first, the lists after it: a list read before boot's seq can miss a message for good. */
+export async function startOver(qc: QueryClient) {
+  await qc.refetchQueries({ queryKey: BOOT });
+  patchLists(qc, { type: "reset", at: Date.now(), data: {} }); // for the pages that are on their way
+  readAgain(qc, { predicate: ({ queryKey }) => queryKey[0] !== BOOT[0] });
+}

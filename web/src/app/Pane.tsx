@@ -1,0 +1,78 @@
+import { Component, type ComponentType, createContext, type MouseEvent, type ReactNode, use, useEffect, useState } from "react";
+import { useLocation } from "react-router";
+import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
+
+type Load = () => Promise<{ default: ComponentType }>;
+
+/** What stands in the place of a late part until it has come. */
+const Waiting = createContext<ReactNode>(null);
+
+/**
+ * A part of the app that is loaded when it is first shown, in a `Pane`. `fetch` gets it before that. Not React's `lazy`: that
+ * keeps a failure for good, and holds back for 300 ms what is there already.
+ */
+export function late(load: Load) {
+  let Part: ComponentType | undefined;
+  const get = async () => { Part ??= (await load()).default; };
+  function Late() {
+    const waiting = use(Waiting), [there, setThere] = useState(Part !== undefined), [failed, setFailed] = useState<{ why: unknown }>();
+    useEffect(() => {
+      if (there) return;
+      get().then(() => setThere(true), async (why: unknown) => { if (!(await renew())) setFailed({ why }); }); // else this page is on its way out
+    }, [there]);
+    if (failed) throw failed.why;
+    return there && Part ? <Part /> : waiting;
+  }
+  return Object.assign(Late, { fetch: () => void get().catch(() => {}) }); // whoever then shows it hears of a failure
+}
+
+/**
+ * After an upgrade of the server the parts of this app are gone: get the new app. Once for each app, or a part that never comes
+ * reloads the page without end. And only when the server answers, or the browser's own error page takes the place of the app.
+ */
+async function renew() {
+  const app = import.meta.url; // its name changes with what is in it
+  try {
+    if (sessionStorage.getItem("moot.renewed") === app) return false;
+    if (!(await fetch("/", { method: "HEAD", signal: AbortSignal.timeout(5000) })).ok) return false;
+    sessionStorage.setItem("moot.renewed", app);
+  } catch {
+    return false; // no answer, or a browser that keeps nothing
+  }
+  location.reload();
+  return true;
+}
+
+type Props = {
+  /** What stands there until a late part has come. */
+  loading?: ReactNode;
+  /** `h2` where the page has a title already. */
+  as?: "h1" | "h2";
+  /** Around the whole app: what nothing in it has caught. */
+  whole?: boolean;
+  children: ReactNode;
+};
+type State = { at: string; broken: boolean };
+
+class Boundary extends Component<Props & { at: string }, State> {
+  state: State = { at: this.props.at, broken: false };
+  static getDerivedStateFromError = () => ({ broken: true });
+  /** Another page is another try. */
+  static getDerivedStateFromProps = ({ at }: { at: string }, state: State) => (at === state.at ? null : { at, broken: false });
+
+  again = (event: MouseEvent) => {
+    event.currentTarget.closest<HTMLElement>("main, aside")?.focus(); // the button goes, and the focus would go with it
+    this.setState({ broken: false });
+  };
+
+  render() {
+    const { loading, as = "h1", whole = false, children } = this.props;
+    if (!this.state.broken) return <Waiting value={loading}>{children}</Waiting>;
+    const said = <EmptyState as={as} icon="warning" title="Something broke here" text="Try again. If it keeps happening, reload the page." action={<Button onClick={this.again}>Try again</Button>} />;
+    return whole ? <main tabIndex={-1} className="h-dvh overflow-y-auto outline-none">{said}</main> : said;
+  }
+}
+
+/** What can break, or not load, without taking the rest of the app with it: it then says so in its own place. */
+export const Pane = (props: Props) => <Boundary at={useLocation().pathname} {...props} />;

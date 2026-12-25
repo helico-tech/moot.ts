@@ -1,0 +1,259 @@
+import type { Page } from "@playwright/test";
+import type { Output } from "../../web/src/api/client";
+import type { TestServer } from "../fixtures";
+import { callerOf, MIA, OWNER, PRIYA, signIn, TOM, type Who } from "../person";
+import { toStart } from "../scroll";
+import type { Serve } from "../server";
+
+/**
+ * The last milestone whose rows of the catalogue are all in `screens`. The story that builds the last screen of a milestone
+ * raises it, not the first one (docs/design/testing.md, section 3).
+ */
+export const MILESTONE: `M${number}` = "M0";
+
+export type Screen = {
+  /** The row in the screen catalogue of docs/design/ui.md, section 10. */
+  id: string;
+  path: string | ((server: TestServer) => Promise<string>);
+  /** Which server: the demo team, signed in as Mia, unless this and `as` say otherwise. */
+  server?: Serve["kind"];
+  as?: "nobody" | Who;
+  env?: Serve["env"];
+  /** Before the page opens: `page.route`, for an answer that is slow, wrong, or has a random link in it. */
+  before?: (page: Page, server: TestServer) => Promise<unknown>;
+  /** From the open page to the state: clicks and types as a person would. Never sets state inside the app. */
+  reach?: (page: Page, server: TestServer) => Promise<unknown>;
+  /** Something on it stays busy: a loading state, or a spinner in the kit. */
+  busy?: true;
+  /** What the browser may complain about, because this state needs a fault. */
+  allow?: RegExp[];
+};
+
+const start = (page: Page) => page.getByRole("button", { name: "Start moot" }).click();
+const wrongPassword = async (page: Page) => {
+  await page.getByRole("textbox", { name: "Handle" }).fill("mia");
+  await page.getByRole("textbox", { name: "Password" }).fill("not the right one");
+  await page.getByRole("button", { name: "Sign in" }).click();
+};
+
+/** An invite link, for somebody who is signed out. `ended`: Mia has cancelled it since. */
+const inviteLink = (ended = false) => async (server: TestServer) => {
+  const api = callerOf(server, MIA), { url, invite } = await api("invite.create", {});
+  if (ended) await api("invite.revoke", { invite_id: invite.id });
+  return url;
+};
+/** Two runs give the same picture: the link has a token that is not random, and for this computer a port that is not either. */
+const sameLink = (page: Page) => page.route("**/api/v1/invite.create", async (route) => {
+  const response = await route.fetch(), made = (await response.json()) as Output<"invite.create">, { protocol, origin } = new URL(made.url);
+  await route.fulfill({ response, json: { ...made, url: `${protocol === "https:" ? origin : "http://localhost:8484"}/invite#demo-link-not-real` } });
+});
+/** A server that Mia has just set up, on which she is alone. */
+const ownServer = async (page: Page, server: TestServer) => { await server.setup(); await signIn(page.context(), server, OWNER); };
+const invitePeople = async (page: Page) => {
+  await page.getByRole("button", { name: "Invite people" }).first().click();
+  await page.getByRole("dialog", { name: "Invite people" }).waitFor();
+};
+const createLink = async (page: Page) => {
+  await invitePeople(page);
+  await page.getByRole("button", { name: "Create link" }).click();
+  await page.getByRole("group", { name: "Invite link" }).waitFor();
+};
+
+const newChannel = async (page: Page) => {
+  await page.getByRole("button", { name: "New channel" }).click();
+  await page.getByRole("dialog", { name: "New channel" }).waitFor();
+};
+/** An item of the menu ⋯ in the header of a channel. */
+const inMenu = (item: string) => async (page: Page) => {
+  await page.getByRole("main").getByRole("button", { name: "More", exact: true }).click();
+  await page.getByRole("menuitem", { name: item }).click();
+};
+
+/** One page up in `#general`, and then Tom writes. */
+const scrolledUp = async (page: Page, server: TestServer) => {
+  await page.getByRole("log").evaluate((el) => { el.scrollTop -= el.clientHeight; });
+  await page.getByRole("button", { name: "Jump to latest" }).waitFor();
+  const api = callerOf(server, TOM), { channels } = await api("client.boot", {}), channel = channels.find(({ name }) => name === "general")!.id;
+  for (const text of ["Van is loaded.", "Leaving in ten minutes.", "Anyone need something from town?"]) await api("message.send", { channel, text });
+  await page.getByRole("button", { name: "3 new messages" }).waitFor();
+};
+
+export const screens: Screen[] = [
+  { id: "setup/empty", path: (server) => server.setupLink, server: "empty" },
+  { id: "setup/errors", path: (server) => server.setupLink, server: "empty", reach: start },
+  { id: "setup/no-token", path: "/setup", server: "empty" },
+  {
+    id: "setup/bad-token",
+    path: "/setup#wrong",
+    server: "empty",
+    reach: async (page) => {
+      for (const [name, text] of [["Workspace name", "Harbour Bikes"], ["Your name", "Mia Larsen"], ["Password", "ten or more"]] as const) {
+        await page.getByRole("textbox", { name, exact: true }).fill(text);
+      }
+      await start(page);
+      await page.getByRole("heading", { name: "This setup link doesn’t work" }).waitFor();
+    },
+    allow: [/404/],
+  },
+  { id: "signin/empty", path: "/login", as: "nobody" },
+  {
+    id: "signin/wrong-password",
+    path: "/login",
+    as: "nobody",
+    reach: async (page) => { await wrongPassword(page); await page.getByText("don’t match").waitFor(); },
+    allow: [/401/],
+  },
+  {
+    id: "signin/limited",
+    path: "/login",
+    as: "nobody",
+    env: { MOOT_TEST_LIMITS: "on" },
+    reach: async (page) => {
+      for (let left = 10; left > 0; left--) {
+        const answer = page.waitForResponse("**/api/v1/auth.login");
+        await wrongPassword(page);
+        await answer;
+      }
+      await wrongPassword(page);
+      await page.getByText("Too many tries.").waitFor();
+    },
+    allow: [/401/, /429/],
+  },
+  {
+    id: "signin/signed-out",
+    path: "/",
+    reach: async (page) => {
+      const tab = await page.context().newPage();
+      await tab.goto("/");
+      await tab.getByRole("button", { name: "Mia Larsen" }).click();
+      await tab.getByRole("menuitem", { name: "Sign out" }).click();
+      await page.getByText("You were signed out.").waitFor();
+      await tab.close();
+    },
+  },
+  { id: "invite/empty", path: inviteLink(), as: "nobody", allow: [/401/] },
+  {
+    id: "invite/handle-taken",
+    path: inviteLink(),
+    as: "nobody",
+    reach: async (page) => {
+      for (const [name, text] of [["Your name", "Tom Berger"], ["Handle", "tom"], ["Password", "ten or more"]] as const) {
+        await page.getByRole("textbox", { name, exact: true }).fill(text);
+      }
+      await page.getByRole("button", { name: "Join" }).click();
+      await page.getByText("That handle is taken.").waitFor();
+    },
+    allow: [/401/, /409/],
+  },
+  { id: "invite/ended", path: inviteLink(true), as: "nobody", allow: [/401/, /410/] },
+  { id: "invite/signed-in", path: inviteLink() },
+  { id: "home/default", path: "/" },
+  { id: "home/loading", path: "/", busy: true, before: (page) => page.route("**/api/v1/client.boot", () => {}) },
+  {
+    id: "home/failed",
+    path: "/",
+    before: (page) => page.route("**/api/v1/client.boot", (route) => route.fulfill({ status: 500 })),
+    reach: (page) => page.getByRole("button", { name: "Try again" }).waitFor(), // it asks twice, a second apart
+    allow: [/500/],
+  },
+  {
+    id: "home/first-day",
+    path: "/",
+    server: "empty",
+    before: ownServer,
+  },
+  { id: "home/workspace-menu", path: "/", reach: (page) => page.getByRole("button", { name: "Harbour Bikes" }).click() },
+  { id: "home/user-menu", path: "/", reach: (page) => page.getByRole("button", { name: "Mia Larsen" }).click() },
+  { id: "home/member", path: "/", as: PRIYA },
+  { id: "conversation/long", path: "/c/general" },
+  { id: "conversation/first-message", path: "/c/general", reach: toStart },
+  { id: "conversation/scrolled-up", path: "/c/general", reach: scrolledUp },
+  { id: "conversation/empty", path: "/c/ideas" },
+  { id: "conversation/long-name", path: "/c/customer-support-and-warranty-claims-europe-2026" },
+  { id: "conversation/not-joined", path: "/c/photography" },
+  { id: "conversation/archived", path: "/c/summer-fair-2025" },
+  { id: "conversation/archived-member", path: "/c/summer-fair-2025", as: PRIYA },
+  { id: "conversation/loading", path: "/c/general", busy: true, before: (page) => page.route("**/api/v1/message.list", () => {}) },
+  {
+    id: "conversation/failed",
+    path: "/c/general",
+    before: (page) => page.route("**/api/v1/message.list", (route) => route.fulfill({ status: 500 })),
+    reach: (page) => page.getByRole("button", { name: "Try again" }).waitFor(), // it asks twice, a second apart
+    allow: [/500/],
+  },
+  {
+    id: "conversation/people",
+    path: "/c/general",
+    // On a phone the name is that button, and has the count in its own name.
+    reach: async (page) => {
+      await page.getByRole("main").getByRole("button", { name: "11 people" }).click();
+      await page.getByRole("complementary", { name: "People in #general" }).getByRole("listitem").first().waitFor();
+    },
+  },
+  { id: "conversation/channel-menu", path: "/c/website", reach: (page) => page.getByRole("main").getByRole("button", { name: "More", exact: true }).click() },
+  { id: "channel-new/empty", path: "/", reach: newChannel },
+  {
+    id: "channel-new/taken",
+    path: "/",
+    reach: async (page) => {
+      await newChannel(page);
+      await page.getByRole("textbox", { name: "Name" }).fill("website");
+      await page.getByRole("button", { name: "Create channel" }).click();
+      await page.getByText("There is already a channel called #website.").waitFor();
+    },
+    allow: [/409/],
+  },
+  { id: "channel-edit/default", path: "/c/general", reach: inMenu("Edit channel") },
+  { id: "channel-leave/undo", path: "/c/random", reach: async (page) => { await inMenu("Leave channel")(page); await page.getByText("You left #random.").waitFor(); } },
+  { id: "channel-archive/confirm", path: "/c/website", reach: inMenu("Archive channel") },
+  { id: "invite-people/empty", path: "/", reach: invitePeople },
+  { id: "invite-people/created", path: "/", env: { MOOT_URL: "https://chat.example.com" }, before: sameLink, reach: createLink },
+  { id: "invite-people/local", path: "/", before: sameLink, reach: createLink },
+  { id: "channels/default", path: "/channels" },
+  { id: "channels/archived", path: "/channels", reach: (page) => page.getByRole("checkbox", { name: "Show archived" }).click() },
+  { id: "channels/none", path: "/channels", reach: (page) => page.getByRole("textbox", { name: "Find a channel" }).fill("zzz") },
+  { id: "channels/loading", path: "/channels", busy: true, before: (page) => page.route("**/api/v1/channel.list", () => {}) },
+  { id: "settings/list", path: "/settings" },
+  { id: "settings/invites", path: "/settings/invites" },
+  { id: "settings/invites-member", path: "/settings/invites", as: PRIYA },
+  { id: "settings/invites-empty", path: "/settings/invites", server: "empty", before: ownServer },
+  { id: "settings/workspace", path: "/settings/workspace" },
+  { id: "not-found/conversation", path: "/c/99999" },
+  { id: "not-found/page", path: "/nothing/here" },
+  { id: "no-ui/page", path: "/", server: "no-ui" },
+  { id: "kit/foundations", path: "/kit/foundations" },
+  {
+    id: "kit/controls",
+    path: "/kit/controls",
+    busy: true,
+    reach: async (page) => {
+      await page.getByRole("listitem").filter({ hasText: "Copying failed" }).locator("code").click({ clickCount: 3 }); // selects it, as the field does
+      await page.getByRole("combobox", { name: "Role for new people" }).click();
+    },
+  },
+  { id: "kit/lists", path: "/kit/lists", busy: true },
+  {
+    id: "kit/overlays",
+    path: "/kit/overlays",
+    busy: true,
+    reach: async (page) => {
+      const people = page.getByRole("combobox", { name: "People to add" });
+      await people.evaluate((field) => field.scrollIntoView({ block: "center" })); // so that there is room for the list below it
+      await people.fill("m");
+    },
+  },
+  {
+    id: "kit/dialog",
+    path: "/kit/dialogs",
+    reach: async (page) => {
+      await page.getByRole("button", { name: "New channel" }).click();
+      await page.getByRole("button", { name: "Create channel" }).click();
+    },
+  },
+  { id: "kit/confirm", path: "/kit/dialogs", reach: (page) => page.getByRole("button", { name: "Delete message" }).click() },
+];
+
+/** Also scanned, without a picture, at every width where the layout changes. Counts from the day the screen is in the list. */
+export const SWEPT = ["signin/empty", "conversation/long", "conversation/thread-open", "search/results", "settings/profile"];
+/** Also photographed at 900 × 900, where the right pane lies over the conversation. */
+export const IN_BETWEEN = ["conversation/long", "conversation/thread-open", "conversation/people"];
